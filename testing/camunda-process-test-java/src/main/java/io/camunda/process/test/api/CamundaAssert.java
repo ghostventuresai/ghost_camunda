@@ -15,6 +15,7 @@
  */
 package io.camunda.process.test.api;
 
+import io.camunda.client.CamundaClient;
 import io.camunda.client.api.JsonMapper;
 import io.camunda.client.api.response.EvaluateDecisionResponse;
 import io.camunda.client.api.response.ProcessInstanceEvent;
@@ -89,6 +90,7 @@ public class CamundaAssert {
   public static final JsonMapper DEFAULT_JSON_MAPPER = new CamundaObjectMapper();
 
   private static final ThreadLocal<CamundaDataSource> DATA_SOURCE = new ThreadLocal<>();
+  private static final ThreadLocal<CamundaClient> CAMUNDA_CLIENT = new ThreadLocal<>();
   private static final ThreadLocal<CamundaAssertAwaitBehavior> AWAIT_BEHAVIOR_OVERRIDE =
       new ThreadLocal<>();
 
@@ -289,6 +291,7 @@ public class CamundaAssert {
       final ProcessInstanceSelector processInstanceSelector) {
     return new ProcessInstanceAssertj(
         getDataSource(),
+        getCamundaClient(),
         getAwaitBehavior(),
         jsonMapper,
         processInstanceSelector,
@@ -313,6 +316,7 @@ public class CamundaAssert {
       final long processInstanceKey) {
     return new ProcessInstanceAssertj(
         getDataSource(),
+        getCamundaClient(),
         getAwaitBehavior(),
         jsonMapper,
         processInstanceKey,
@@ -411,16 +415,35 @@ public class CamundaAssert {
   /**
    * Initializes the assertions by setting the data source. Must be called before the assertions are
    * used.
+   *
+   * <p>Judge document resolution will be skipped when called via this overload because no client is
+   * available; use {@link #initialize(CamundaDataSource, CamundaClient)} if document resolution is
+   * required.
    */
   static void initialize(final CamundaDataSource dataSource) {
-    CamundaAssert.DATA_SOURCE.set(dataSource);
+    initialize(dataSource, null);
   }
 
   /**
-   * Resets the assertions by removing the data source. Must call {@link
+   * Initializes the assertions with both a data source and the Camunda client used to create it.
+   * The client is required by features that need direct client access (e.g. judge document
+   * resolution).
+   */
+  static void initialize(final CamundaDataSource dataSource, final CamundaClient client) {
+    CamundaAssert.DATA_SOURCE.set(dataSource);
+    CamundaAssert.CAMUNDA_CLIENT.set(client);
+  }
+
+  /**
+   * Resets the assertions by removing the data source and client. Must call {@link
    * #initialize(CamundaDataSource)} before the assertions can be used again.
    */
   static void reset() {
     CamundaAssert.DATA_SOURCE.remove();
+    CamundaAssert.CAMUNDA_CLIENT.remove();
+  }
+
+  static CamundaClient getCamundaClient() {
+    return CamundaAssert.CAMUNDA_CLIENT.get();
   }
 }

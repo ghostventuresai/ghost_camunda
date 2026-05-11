@@ -313,9 +313,9 @@ public class CamundaProcessTestExtension
     }
 
     // initialize assertions
-    final CamundaDataSource dataSource =
-        new CamundaDataSource(camundaProcessTestContext.createClient());
-    CamundaAssert.initialize(dataSource);
+    final CamundaClient assertionsClient = camundaProcessTestContext.createClient();
+    final CamundaDataSource dataSource = new CamundaDataSource(assertionsClient);
+    CamundaAssert.initialize(dataSource, assertionsClient);
 
     // initialize result collector
     processTestResultCollector = new CamundaProcessTestResultCollector(dataSource);
@@ -331,7 +331,7 @@ public class CamundaProcessTestExtension
 
     // set up conditional behavior engine for this test
     conditionalBehaviorEngine.start(
-        () -> CamundaAssert.initialize(dataSource),
+        () -> CamundaAssert.initialize(dataSource, assertionsClient),
         evaluation -> CamundaAssert.withAwaitBehaviorOverride(INSTANT_PROBE, evaluation),
         CamundaAssert.getAwaitBehavior().getAssertionInterval());
   }

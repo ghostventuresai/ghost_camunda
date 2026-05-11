@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.camunda.client.CamundaClient;
 import io.camunda.client.api.search.filter.ElementInstanceFilter;
 import io.camunda.client.api.search.response.ElementInstance;
 import io.camunda.client.api.search.response.Variable;
@@ -54,6 +55,7 @@ public class VariableAssertj extends AbstractAssert<VariableAssertj, String> {
   private static final Logger LOG = LoggerFactory.getLogger(VariableAssertj.class);
 
   private final CamundaDataSource dataSource;
+  private final CamundaClient camundaClient;
   private final Supplier<CamundaAssertAwaitBehavior> awaitBehavior;
   private final CamundaAssertJsonMapper jsonMapper;
   private final JudgeAssertj judgeAssertj;
@@ -61,6 +63,7 @@ public class VariableAssertj extends AbstractAssert<VariableAssertj, String> {
 
   public VariableAssertj(
       final CamundaDataSource dataSource,
+      final CamundaClient camundaClient,
       final Supplier<CamundaAssertAwaitBehavior> awaitBehavior,
       final CamundaAssertJsonMapper jsonMapper,
       final JudgeConfig judgeConfig,
@@ -68,6 +71,7 @@ public class VariableAssertj extends AbstractAssert<VariableAssertj, String> {
       final String failureMessagePrefix) {
     super(failureMessagePrefix, VariableAssertj.class);
     this.dataSource = dataSource;
+    this.camundaClient = camundaClient;
     this.awaitBehavior = awaitBehavior;
     this.jsonMapper = jsonMapper;
     judgeAssertj = new JudgeAssertj(judgeConfig);
@@ -412,7 +416,13 @@ public class VariableAssertj extends AbstractAssert<VariableAssertj, String> {
     if (!judgeAssertj.isMultimodalDocumentResolutionEnabled()) {
       return Collections.emptyList();
     }
-    return new DocumentReferenceResolver(dataSource.getClient()).resolve(rawValue);
+    if (camundaClient == null) {
+      LOG.warn(
+          "Judge document resolution is enabled but no CamundaClient was supplied to the "
+              + "assertion runtime. Skipping document resolution.");
+      return Collections.emptyList();
+    }
+    return new DocumentReferenceResolver(camundaClient).resolve(rawValue);
   }
 
   private String assertVariableExists(

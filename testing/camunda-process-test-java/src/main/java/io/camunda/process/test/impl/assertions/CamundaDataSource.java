@@ -48,14 +48,6 @@ public class CamundaDataSource {
     this.client = client;
   }
 
-  /**
-   * @return the underlying Camunda client. Package-private: intended only for assertion helpers in
-   *     this package that need direct client access (e.g. judge document resolution).
-   */
-  CamundaClient getClient() {
-    return client;
-  }
-
   public List<ElementInstance> findElementInstancesByProcessInstanceKey(
       final long processInstanceKey) {
     return findElementInstances(filter -> filter.processInstanceKey(processInstanceKey));
