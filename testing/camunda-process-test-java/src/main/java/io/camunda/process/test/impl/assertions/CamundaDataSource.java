@@ -48,6 +48,10 @@ public class CamundaDataSource {
     this.client = client;
   }
 
+  public CamundaClient getClient() {
+    return client;
+  }
+
   public List<ElementInstance> findElementInstancesByProcessInstanceKey(
       final long processInstanceKey) {
     return findElementInstances(filter -> filter.processInstanceKey(processInstanceKey));

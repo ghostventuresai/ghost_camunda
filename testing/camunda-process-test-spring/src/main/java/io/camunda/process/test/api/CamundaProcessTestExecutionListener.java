@@ -177,7 +177,7 @@ public class CamundaProcessTestExecutionListener implements TestExecutionListene
 
     // initialize assertions
     final CamundaDataSource dataSource = new CamundaDataSource(client);
-    CamundaAssert.initialize(dataSource, client);
+    CamundaAssert.initialize(dataSource);
 
     // initialize result collector
     processTestResultCollector = new CamundaProcessTestResultCollector(dataSource);
@@ -191,7 +191,7 @@ public class CamundaProcessTestExecutionListener implements TestExecutionListene
 
     // set up conditional behavior engine for this test
     conditionalBehaviorEngine.start(
-        () -> CamundaAssert.initialize(dataSource, client),
+        () -> CamundaAssert.initialize(dataSource),
         evaluation -> CamundaAssert.withAwaitBehaviorOverride(INSTANT_PROBE, evaluation),
         CamundaAssert.getAwaitBehavior().getAssertionInterval());
   }

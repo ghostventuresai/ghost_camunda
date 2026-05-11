@@ -17,7 +17,6 @@ package io.camunda.process.test.impl.assertions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.camunda.client.CamundaClient;
 import io.camunda.client.api.search.enums.ProcessInstanceState;
 import io.camunda.client.api.search.response.ProcessInstance;
 import io.camunda.process.test.api.CamundaAssertAwaitBehavior;
@@ -61,7 +60,6 @@ public class ProcessInstanceAssertj
 
   public ProcessInstanceAssertj(
       final CamundaDataSource dataSource,
-      final CamundaClient camundaClient,
       final CamundaAssertAwaitBehavior awaitBehavior,
       final CamundaAssertJsonMapper jsonMapper,
       final long processInstanceKey,
@@ -70,7 +68,6 @@ public class ProcessInstanceAssertj
       final SemanticSimilarityConfig similarityConfig) {
     this(
         dataSource,
-        camundaClient,
         awaitBehavior,
         jsonMapper,
         ProcessInstanceSelectors.byKey(processInstanceKey),
@@ -81,7 +78,6 @@ public class ProcessInstanceAssertj
 
   public ProcessInstanceAssertj(
       final CamundaDataSource dataSource,
-      final CamundaClient camundaClient,
       final CamundaAssertAwaitBehavior awaitBehavior,
       final CamundaAssertJsonMapper jsonMapper,
       final ProcessInstanceSelector processInstanceSelector,
@@ -98,7 +94,6 @@ public class ProcessInstanceAssertj
     variableAssertj =
         new VariableAssertj(
             dataSource,
-            camundaClient,
             this::getAwaitBehavior,
             jsonMapper,
             judgeConfig,
