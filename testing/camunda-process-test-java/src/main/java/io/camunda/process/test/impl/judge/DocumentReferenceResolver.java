@@ -19,13 +19,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.client.CamundaClient;
 import io.camunda.client.api.fetch.DocumentContentGetRequest;
+import io.camunda.client.api.response.DocumentMetadata;
+import io.camunda.client.api.response.DocumentReferenceResponse;
 import io.camunda.process.test.api.judge.ResolvedDocument;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -40,8 +44,8 @@ import org.slf4j.LoggerFactory;
  * objects, arrays).
  *
  * <p>Per-document download failures are recorded in the returned {@link ResolvedDocument} list with
- * {@link ResolvedDocument#getErrorMessage()} set, so the judge can be told about the gap rather
- * than silently dropping the reference.
+ * an error message set, so the judge can be told about the gap rather than silently dropping the
+ * reference.
  */
 public final class DocumentReferenceResolver {
 
@@ -137,27 +141,28 @@ public final class DocumentReferenceResolver {
     return futures.stream().map(CompletableFuture::join).collect(Collectors.toList());
   }
 
-  private CompletableFuture<ResolvedDocument> downloadAsync(final JsonNode reference) {
-    final ReferenceMetadata meta = ReferenceMetadata.from(reference);
+  private CompletableFuture<ResolvedDocument> downloadAsync(final JsonNode referenceNode) {
+    final ReferenceMetadata meta = ReferenceMetadata.from(referenceNode);
+    final DocumentReferenceResponse reference = meta.toResponse();
     if (meta.documentId == null || meta.documentId.isEmpty()) {
       LOG.warn("Skipping Camunda document reference without documentId");
       return CompletableFuture.completedFuture(
-          ResolvedDocumentImpl.failed(null, meta.fileName, meta.contentType, "missing documentId"));
+          ResolvedDocument.failed(reference, "missing documentId"));
     }
-    return CompletableFuture.supplyAsync(() -> download(meta));
+    return CompletableFuture.supplyAsync(() -> download(meta, reference));
   }
 
-  private ResolvedDocument download(final ReferenceMetadata meta) {
+  private ResolvedDocument download(
+      final ReferenceMetadata meta, final DocumentReferenceResponse reference) {
     try (final InputStream stream = openStream(meta)) {
-      final byte[] data = readAllBytes(stream);
-      return ResolvedDocumentImpl.resolved(meta.documentId, meta.fileName, meta.contentType, data);
+      final byte[] content = readAllBytes(stream);
+      return ResolvedDocument.resolved(reference, content);
     } catch (final Exception e) {
       LOG.warn(
           "Failed to download Camunda document '{}' for judge enrichment: {}",
           meta.documentId,
           e.getMessage());
-      return ResolvedDocumentImpl.failed(
-          meta.documentId, meta.fileName, meta.contentType, e.getMessage());
+      return ResolvedDocument.failed(reference, e.getMessage());
     }
   }
 
@@ -217,6 +222,94 @@ public final class DocumentReferenceResolver {
           textOrNull(reference, "contentHash"),
           textOrNull(metadata, "fileName"),
           textOrNull(metadata, "contentType"));
+    }
+
+    DocumentReferenceResponse toResponse() {
+      final DocumentMetadata md = new MinimalDocumentMetadata(fileName, contentType);
+      return new MinimalDocumentReferenceResponse(documentId, storeId, contentHash, md);
+    }
+  }
+
+  private static final class MinimalDocumentReferenceResponse implements DocumentReferenceResponse {
+    private final String documentId;
+    private final String storeId;
+    private final String contentHash;
+    private final DocumentMetadata metadata;
+
+    MinimalDocumentReferenceResponse(
+        final String documentId,
+        final String storeId,
+        final String contentHash,
+        final DocumentMetadata metadata) {
+      this.documentId = documentId;
+      this.storeId = storeId;
+      this.contentHash = contentHash;
+      this.metadata = metadata;
+    }
+
+    @Override
+    public String getDocumentId() {
+      return documentId;
+    }
+
+    @Override
+    public String getStoreId() {
+      return storeId;
+    }
+
+    @Override
+    public String getContentHash() {
+      return contentHash;
+    }
+
+    @Override
+    public DocumentMetadata getMetadata() {
+      return metadata;
+    }
+  }
+
+  private static final class MinimalDocumentMetadata implements DocumentMetadata {
+    private final String fileName;
+    private final String contentType;
+
+    MinimalDocumentMetadata(final String fileName, final String contentType) {
+      this.fileName = fileName;
+      this.contentType = contentType;
+    }
+
+    @Override
+    public String getContentType() {
+      return contentType;
+    }
+
+    @Override
+    public OffsetDateTime getExpiresAt() {
+      return null;
+    }
+
+    @Override
+    public Long getSize() {
+      return null;
+    }
+
+    @Override
+    public String getFileName() {
+      return fileName;
+    }
+
+    @Override
+    public String getProcessDefinitionId() {
+      return null;
+    }
+
+    @Override
+    public Long getProcessInstanceKey() {
+      return null;
+    }
+
+    @Override
+    public Map<String, Object> getCustomProperties() {
+      return null;
     }
   }
 }

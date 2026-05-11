@@ -90,10 +90,10 @@ class DocumentReferenceResolverTest {
     assertThat(resolved).hasSize(1);
     final ResolvedDocument doc = resolved.get(0);
     assertThat(doc.isResolved()).isTrue();
-    assertThat(doc.getDocumentId()).isEqualTo("doc-1");
-    assertThat(doc.getFileName()).isEqualTo("a.png");
-    assertThat(doc.getContentType()).isEqualTo("image/png");
-    assertThat(doc.getData()).containsExactly(1, 2, 3);
+    assertThat(doc.reference().getDocumentId()).isEqualTo("doc-1");
+    assertThat(doc.reference().getMetadata().getFileName()).isEqualTo("a.png");
+    assertThat(doc.reference().getMetadata().getContentType()).isEqualTo("image/png");
+    assertThat(doc.content()).containsExactly(1, 2, 3);
 
     verify(client).newDocumentContentGetRequest("doc-1");
     verify(request).storeId("store-1");
@@ -122,7 +122,7 @@ class DocumentReferenceResolverTest {
     // then
     assertThat(resolved).hasSize(2);
     assertThat(resolved)
-        .extracting(ResolvedDocument::getDocumentId)
+        .extracting(d -> d.reference().getDocumentId())
         .containsExactlyInAnyOrder("doc-a", "doc-b");
   }
 
@@ -146,8 +146,8 @@ class DocumentReferenceResolverTest {
     assertThat(resolved).hasSize(1);
     final ResolvedDocument doc = resolved.get(0);
     assertThat(doc.isResolved()).isFalse();
-    assertThat(doc.getDocumentId()).isEqualTo("doc-x");
-    assertThat(doc.getErrorMessage()).contains("boom");
+    assertThat(doc.reference().getDocumentId()).isEqualTo("doc-x");
+    assertThat(doc.errorMessage()).contains("boom");
   }
 
   @Test
@@ -163,7 +163,7 @@ class DocumentReferenceResolverTest {
     // then
     assertThat(resolved).hasSize(1);
     assertThat(resolved.get(0).isResolved()).isFalse();
-    assertThat(resolved.get(0).getErrorMessage()).contains("missing documentId");
+    assertThat(resolved.get(0).errorMessage()).contains("missing documentId");
     verify(client, never()).newDocumentContentGetRequest(anyString());
   }
 

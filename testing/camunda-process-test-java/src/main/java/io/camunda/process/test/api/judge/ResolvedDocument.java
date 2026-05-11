@@ -15,49 +15,65 @@
  */
 package io.camunda.process.test.api.judge;
 
+import io.camunda.client.api.response.DocumentReferenceResponse;
+
 /**
- * A Camunda document reference resolved into its binary content, used to enrich the judge LLM
- * context.
+ * A Camunda document reference paired with the outcome of resolving its binary content, passed to
+ * {@link MultimodalChatModelAdapter#generate(String, java.util.List)} so a custom {@link
+ * ChatModelAdapter} preset can attach the content as structured blocks for its target LLM API.
  *
- * <p>Implementations are passed to {@link MultimodalChatModelAdapter#generate(String,
- * java.util.List)} so a custom {@link ChatModelAdapter} preset can attach the binary content as
- * structured content blocks for its target LLM API.
+ * <p>The {@link #reference()} is the first-class Camunda primitive — read document id, store id,
+ * content hash, and metadata (file name, mime type, …) from it directly.
  *
- * <p>If {@link #getData()} is {@code null} and {@link #getErrorMessage()} is set, the reference
- * could not be resolved. Consumers should still surface the metadata so the judge can reason about
- * the gap.
+ * <p>If {@link #content()} is {@code null} and {@link #errorMessage()} is set, the reference could
+ * not be resolved. Consumers should still surface the metadata so the judge can reason about the
+ * gap.
  */
-public interface ResolvedDocument {
+public final class ResolvedDocument {
+
+  private final DocumentReferenceResponse reference;
+  private final byte[] content;
+  private final String errorMessage;
+
+  private ResolvedDocument(
+      final DocumentReferenceResponse reference, final byte[] content, final String errorMessage) {
+    this.reference = reference;
+    this.content = content;
+    this.errorMessage = errorMessage;
+  }
+
+  public static ResolvedDocument resolved(
+      final DocumentReferenceResponse reference, final byte[] content) {
+    return new ResolvedDocument(reference, content, null);
+  }
+
+  public static ResolvedDocument failed(
+      final DocumentReferenceResponse reference, final String errorMessage) {
+    return new ResolvedDocument(reference, null, errorMessage);
+  }
 
   /**
-   * @return the Camunda document id, or {@code null} if the reference itself was missing the id
+   * @return the original Camunda document reference, never {@code null}
    */
-  String getDocumentId();
+  public DocumentReferenceResponse reference() {
+    return reference;
+  }
 
   /**
-   * @return the original file name from the document metadata, or {@code null} if not present
+   * @return the downloaded binary content, or {@code null} if resolution failed
    */
-  String getFileName();
+  public byte[] content() {
+    return content;
+  }
 
   /**
-   * @return the MIME type from the document metadata, or {@code null} if not present
+   * @return the failure reason, or {@code null} when resolution succeeded
    */
-  String getContentType();
+  public String errorMessage() {
+    return errorMessage;
+  }
 
-  /**
-   * @return the raw binary content of the document, or {@code null} if resolution failed
-   */
-  byte[] getData();
-
-  /**
-   * @return the error message describing why resolution failed, or {@code null} if the document was
-   *     resolved successfully
-   */
-  String getErrorMessage();
-
-  /**
-   * @return {@code true} if the document was resolved successfully and {@link #getData()} is
-   *     available
-   */
-  boolean isResolved();
+  public boolean isResolved() {
+    return errorMessage == null && content != null;
+  }
 }
