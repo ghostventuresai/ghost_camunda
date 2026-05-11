@@ -49,10 +49,10 @@ public class CamundaDataSource {
   }
 
   /**
-   * @return the underlying Camunda client used by this data source. Intended for internal use by
-   *     features that need direct client access (e.g. judge document resolution).
+   * @return the underlying Camunda client. Package-private: intended only for assertion helpers in
+   *     this package that need direct client access (e.g. judge document resolution).
    */
-  public CamundaClient getClient() {
+  CamundaClient getClient() {
     return client;
   }
 
