@@ -22,58 +22,34 @@ import io.camunda.client.api.response.DocumentReferenceResponse;
  * {@link MultimodalChatModelAdapter#generate(String, java.util.List)} so a custom {@link
  * ChatModelAdapter} preset can attach the content as structured blocks for its target LLM API.
  *
- * <p>The {@link #reference()} is the first-class Camunda primitive — read document id, store id,
+ * <p>{@link #getReference()} is the first-class Camunda primitive — read document id, store id,
  * content hash, and metadata (file name, mime type, …) from it directly.
  *
- * <p>If {@link #content()} is {@code null} and {@link #errorMessage()} is set, the reference could
- * not be resolved. Consumers should still surface the metadata so the judge can reason about the
- * gap.
+ * <p>If {@link #getContent()} is {@code null} and {@link #getErrorMessage()} is set, the reference
+ * could not be resolved. Consumers should still surface the metadata so the judge can reason about
+ * the gap.
  */
-public final class ResolvedDocument {
-
-  private final DocumentReferenceResponse reference;
-  private final byte[] content;
-  private final String errorMessage;
-
-  private ResolvedDocument(
-      final DocumentReferenceResponse reference, final byte[] content, final String errorMessage) {
-    this.reference = reference;
-    this.content = content;
-    this.errorMessage = errorMessage;
-  }
-
-  public static ResolvedDocument resolved(
-      final DocumentReferenceResponse reference, final byte[] content) {
-    return new ResolvedDocument(reference, content, null);
-  }
-
-  public static ResolvedDocument failed(
-      final DocumentReferenceResponse reference, final String errorMessage) {
-    return new ResolvedDocument(reference, null, errorMessage);
-  }
+public interface ResolvedDocument {
 
   /**
-   * @return the original Camunda document reference, never {@code null}
+   * @return the original Camunda document reference; never {@code null} except when the reference
+   *     node itself could not be parsed
    */
-  public DocumentReferenceResponse reference() {
-    return reference;
-  }
+  DocumentReferenceResponse getReference();
 
   /**
    * @return the downloaded binary content, or {@code null} if resolution failed
    */
-  public byte[] content() {
-    return content;
-  }
+  byte[] getContent();
 
   /**
    * @return the failure reason, or {@code null} when resolution succeeded
    */
-  public String errorMessage() {
-    return errorMessage;
-  }
+  String getErrorMessage();
 
-  public boolean isResolved() {
-    return errorMessage == null && content != null;
-  }
+  /**
+   * @return {@code true} if the document was resolved successfully and {@link #getContent()} is
+   *     available
+   */
+  boolean isResolved();
 }

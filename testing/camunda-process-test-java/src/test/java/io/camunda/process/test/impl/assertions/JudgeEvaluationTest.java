@@ -25,6 +25,7 @@ import io.camunda.client.api.response.DocumentReferenceResponse;
 import io.camunda.process.test.api.judge.ChatModelAdapter;
 import io.camunda.process.test.api.judge.MultimodalChatModelAdapter;
 import io.camunda.process.test.api.judge.ResolvedDocument;
+import io.camunda.process.test.impl.judge.ResolvedDocumentImpl;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -144,7 +145,8 @@ class JudgeEvaluationTest {
         new JudgeEvaluation(adapter, "expectation", Optional.empty());
 
     final ResolvedDocument doc =
-        ResolvedDocument.resolved(refOf("doc-1", "image.png", "image/png"), new byte[] {1, 2, 3});
+        ResolvedDocumentImpl.resolved(
+            refOf("doc-1", "image.png", "image/png"), new byte[] {1, 2, 3});
 
     // when
     final JudgeEvaluation.Result result =
@@ -172,7 +174,8 @@ class JudgeEvaluationTest {
         new JudgeEvaluation(adapter, "expectation", Optional.empty());
 
     final ResolvedDocument failed =
-        ResolvedDocument.failed(refOf("doc-3", "missing.pdf", "application/pdf"), "404 not found");
+        ResolvedDocumentImpl.failed(
+            refOf("doc-3", "missing.pdf", "application/pdf"), "404 not found");
 
     // when
     evaluation.evaluate("value", Collections.singletonList(failed));

@@ -90,12 +90,12 @@ class DocumentReferenceResolverTest {
     assertThat(resolved).hasSize(1);
     final ResolvedDocument doc = resolved.get(0);
     assertThat(doc.isResolved()).isTrue();
-    assertThat(doc.reference().getDocumentId()).isEqualTo("doc-1");
-    assertThat(doc.reference().getStoreId()).isEqualTo("store-1");
-    assertThat(doc.reference().getContentHash()).isEqualTo("hash-1");
-    assertThat(doc.reference().getMetadata().getFileName()).isEqualTo("a.png");
-    assertThat(doc.reference().getMetadata().getContentType()).isEqualTo("image/png");
-    assertThat(doc.content()).containsExactly(1, 2, 3);
+    assertThat(doc.getReference().getDocumentId()).isEqualTo("doc-1");
+    assertThat(doc.getReference().getStoreId()).isEqualTo("store-1");
+    assertThat(doc.getReference().getContentHash()).isEqualTo("hash-1");
+    assertThat(doc.getReference().getMetadata().getFileName()).isEqualTo("a.png");
+    assertThat(doc.getReference().getMetadata().getContentType()).isEqualTo("image/png");
+    assertThat(doc.getContent()).containsExactly(1, 2, 3);
 
     final ArgumentCaptor<DocumentReferenceResponse> captor =
         ArgumentCaptor.forClass(DocumentReferenceResponse.class);
@@ -127,7 +127,7 @@ class DocumentReferenceResolverTest {
     // then
     assertThat(resolved).hasSize(2);
     assertThat(resolved)
-        .extracting(d -> d.reference().getDocumentId())
+        .extracting(d -> d.getReference().getDocumentId())
         .containsExactlyInAnyOrder("doc-a", "doc-b");
   }
 
@@ -150,8 +150,8 @@ class DocumentReferenceResolverTest {
     assertThat(resolved).hasSize(1);
     final ResolvedDocument doc = resolved.get(0);
     assertThat(doc.isResolved()).isFalse();
-    assertThat(doc.reference().getDocumentId()).isEqualTo("doc-x");
-    assertThat(doc.errorMessage()).contains("boom");
+    assertThat(doc.getReference().getDocumentId()).isEqualTo("doc-x");
+    assertThat(doc.getErrorMessage()).contains("boom");
   }
 
   @Test
@@ -167,7 +167,7 @@ class DocumentReferenceResolverTest {
     // then
     assertThat(resolved).hasSize(1);
     assertThat(resolved.get(0).isResolved()).isFalse();
-    assertThat(resolved.get(0).errorMessage()).contains("missing documentId");
+    assertThat(resolved.get(0).getErrorMessage()).contains("missing documentId");
     verify(client, never()).newDocumentContentGetRequest(anyString());
     verify(client, never()).newDocumentContentGetRequest(any(DocumentReferenceResponse.class));
   }

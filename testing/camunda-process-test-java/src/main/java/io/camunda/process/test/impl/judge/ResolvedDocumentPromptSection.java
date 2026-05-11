@@ -59,7 +59,7 @@ public final class ResolvedDocumentPromptSection {
   }
 
   private static String describe(final ResolvedDocument doc) {
-    final DocumentReferenceResponse ref = doc.reference();
+    final DocumentReferenceResponse ref = doc.getReference();
     final DocumentMetadata md = ref == null ? null : ref.getMetadata();
     final StringBuilder line = new StringBuilder();
     line.append("- ");
@@ -68,7 +68,7 @@ public final class ResolvedDocumentPromptSection {
     appendAttribute(line, " contentType", md == null ? null : md.getContentType());
     if (!doc.isResolved()) {
       appendAttribute(line, " status", "unresolved");
-      appendAttribute(line, " error", doc.errorMessage());
+      appendAttribute(line, " error", doc.getErrorMessage());
     }
     return line.toString();
   }

@@ -144,25 +144,25 @@ public final class DocumentReferenceResolver {
       reference = OBJECT_MAPPER.treeToValue(referenceNode, DocumentReferenceResponseImpl.class);
     } catch (final IOException e) {
       LOG.warn("Skipping unparseable Camunda document reference: {}", e.getMessage());
-      return CompletableFuture.completedFuture(ResolvedDocument.failed(null, e.getMessage()));
+      return CompletableFuture.completedFuture(ResolvedDocumentImpl.failed(null, e.getMessage()));
     }
     if (reference.getDocumentId() == null || reference.getDocumentId().isEmpty()) {
       LOG.warn("Skipping Camunda document reference without documentId");
       return CompletableFuture.completedFuture(
-          ResolvedDocument.failed(reference, "missing documentId"));
+          ResolvedDocumentImpl.failed(reference, "missing documentId"));
     }
     return CompletableFuture.supplyAsync(() -> download(reference));
   }
 
   private ResolvedDocument download(final DocumentReferenceResponse reference) {
     try (final InputStream stream = client.newDocumentContentGetRequest(reference).send().join()) {
-      return ResolvedDocument.resolved(reference, readAllBytes(stream));
+      return ResolvedDocumentImpl.resolved(reference, readAllBytes(stream));
     } catch (final Exception e) {
       LOG.warn(
           "Failed to download Camunda document '{}' for judge enrichment: {}",
           reference.getDocumentId(),
           e.getMessage());
-      return ResolvedDocument.failed(reference, e.getMessage());
+      return ResolvedDocumentImpl.failed(reference, e.getMessage());
     }
   }
 

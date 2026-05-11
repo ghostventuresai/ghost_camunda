@@ -87,14 +87,14 @@ public final class LangChain4jChatModelAdapter implements MultimodalChatModelAda
 
     final String contentType = contentTypeOf(d);
     if (contentType != null && contentType.toLowerCase().startsWith("image/")) {
-      final String base64 = Base64.getEncoder().encodeToString(d.content());
+      final String base64 = Base64.getEncoder().encodeToString(d.getContent());
       parts.add(ImageContent.from(base64, contentType));
     } else if ("application/pdf".equalsIgnoreCase(contentType)) {
-      final String base64 = Base64.getEncoder().encodeToString(d.content());
+      final String base64 = Base64.getEncoder().encodeToString(d.getContent());
       parts.add(
           PdfFileContent.from(PdfFile.builder().base64Data(base64).mimeType(contentType).build()));
     } else if (isTextLike(contentType)) {
-      parts.add(TextContent.from(new String(d.content(), StandardCharsets.UTF_8)));
+      parts.add(TextContent.from(new String(d.getContent(), StandardCharsets.UTF_8)));
     } else {
       LOG.debug(
           "Document '{}' has content type '{}' which is not natively supported as a content "
@@ -125,7 +125,7 @@ public final class LangChain4jChatModelAdapter implements MultimodalChatModelAda
     if (!d.isResolved()) {
       header
           .append(" status=\"unresolved\" error=\"")
-          .append(nullToEmpty(d.errorMessage()))
+          .append(nullToEmpty(d.getErrorMessage()))
           .append("\"");
     }
     header.append(" ---");
@@ -133,19 +133,19 @@ public final class LangChain4jChatModelAdapter implements MultimodalChatModelAda
   }
 
   private static String documentIdOf(final ResolvedDocument d) {
-    return d.reference() == null ? null : d.reference().getDocumentId();
+    return d.getReference() == null ? null : d.getReference().getDocumentId();
   }
 
   private static String fileNameOf(final ResolvedDocument d) {
-    return d.reference() == null || d.reference().getMetadata() == null
+    return d.getReference() == null || d.getReference().getMetadata() == null
         ? null
-        : d.reference().getMetadata().getFileName();
+        : d.getReference().getMetadata().getFileName();
   }
 
   private static String contentTypeOf(final ResolvedDocument d) {
-    return d.reference() == null || d.reference().getMetadata() == null
+    return d.getReference() == null || d.getReference().getMetadata() == null
         ? null
-        : d.reference().getMetadata().getContentType();
+        : d.getReference().getMetadata().getContentType();
   }
 
   private static String nullToEmpty(final String s) {
