@@ -90,7 +90,6 @@ public class CamundaAssert {
   public static final JsonMapper DEFAULT_JSON_MAPPER = new CamundaObjectMapper();
 
   private static final ThreadLocal<CamundaDataSource> DATA_SOURCE = new ThreadLocal<>();
-  private static final ThreadLocal<CamundaClient> CAMUNDA_CLIENT = new ThreadLocal<>();
   private static final ThreadLocal<CamundaAssertAwaitBehavior> AWAIT_BEHAVIOR_OVERRIDE =
       new ThreadLocal<>();
 
@@ -104,6 +103,8 @@ public class CamundaAssert {
   private static JudgeConfig judgeConfig;
 
   private static SemanticSimilarityConfig semanticSimilarityConfig;
+
+  private static CamundaClient camundaClient;
 
   static {
     setAssertionTimeout(DEFAULT_ASSERTION_TIMEOUT);
@@ -431,7 +432,7 @@ public class CamundaAssert {
    */
   static void initialize(final CamundaDataSource dataSource, final CamundaClient client) {
     CamundaAssert.DATA_SOURCE.set(dataSource);
-    CamundaAssert.CAMUNDA_CLIENT.set(client);
+    CamundaAssert.camundaClient = client;
   }
 
   /**
@@ -440,10 +441,10 @@ public class CamundaAssert {
    */
   static void reset() {
     CamundaAssert.DATA_SOURCE.remove();
-    CamundaAssert.CAMUNDA_CLIENT.remove();
+    CamundaAssert.camundaClient = null;
   }
 
   static CamundaClient getCamundaClient() {
-    return CamundaAssert.CAMUNDA_CLIENT.get();
+    return CamundaAssert.camundaClient;
   }
 }
