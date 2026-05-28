@@ -19,14 +19,12 @@ import io.camunda.db.rdbms.write.queue.ExecutionQueue;
 import io.camunda.db.rdbms.write.queue.InsertVariableMerger;
 import io.camunda.db.rdbms.write.queue.QueueItem;
 import io.camunda.db.rdbms.write.queue.WriteStatementType;
-import java.util.List;
 
 public class VariableWriter extends ProcessInstanceDependant implements RdbmsWriter {
 
   private final ExecutionQueue executionQueue;
   private final VendorDatabaseProperties vendorDatabaseProperties;
   private final RdbmsWriterConfig config;
-  private final VariableMapper variableMapper;
   private final ProcessDefinitionVariableNameLookupMapper lookupMapper;
 
   public VariableWriter(
@@ -39,7 +37,6 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
     this.executionQueue = executionQueue;
     this.vendorDatabaseProperties = vendorDatabaseProperties;
     this.config = config;
-    this.variableMapper = mapper;
     this.lookupMapper = lookupMapper;
   }
 
@@ -71,7 +68,7 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
             truncatedVariable.variableKey(),
             "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.upsertLookupEntry",
             new ProcessDefinitionVariableNameLookupDbModel(
-                truncatedVariable.processDefinitionId(),
+                truncatedVariable.processDefinitionKey(),
                 truncatedVariable.tenantId(),
                 truncatedVariable.name())));
   }
@@ -98,38 +95,5 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
             new VariableMapper.MigrateToProcessDto.Builder()
                 .variableKey(variableKey)
                 .processDefinitionId(processDefinitionId)));
-  }
-
-  @Override
-  public int deleteProcessInstanceRelatedData(
-      final List<Long> processInstanceKeys, final int limit) {
-    final List<String> affectedProcessDefinitionIds =
-        variableMapper.findProcessDefinitionIdsForProcessInstances(processInstanceKeys);
-
-    final int deletedRows = super.deleteProcessInstanceRelatedData(processInstanceKeys, limit);
-
-    if (deletedRows > 0 && !affectedProcessDefinitionIds.isEmpty()) {
-      lookupMapper.recalculateRefCounts(affectedProcessDefinitionIds);
-      lookupMapper.deleteZeroRefCountEntries(affectedProcessDefinitionIds);
-    }
-
-    return deletedRows;
-  }
-
-  @Override
-  public int deleteRootProcessInstanceRelatedData(
-      final List<Long> rootProcessInstanceKeys, final int limit) {
-    final List<String> affectedProcessDefinitionIds =
-        variableMapper.findProcessDefinitionIdsForRootProcessInstances(rootProcessInstanceKeys);
-
-    final int deletedRows =
-        super.deleteRootProcessInstanceRelatedData(rootProcessInstanceKeys, limit);
-
-    if (deletedRows > 0 && !affectedProcessDefinitionIds.isEmpty()) {
-      lookupMapper.recalculateRefCounts(affectedProcessDefinitionIds);
-      lookupMapper.deleteZeroRefCountEntries(affectedProcessDefinitionIds);
-    }
-
-    return deletedRows;
   }
 }

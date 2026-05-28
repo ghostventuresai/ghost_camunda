@@ -8,4 +8,4 @@
 package io.camunda.db.rdbms.write.domain;
 
 public record ProcessDefinitionVariableNameLookupDbModel(
-    String processDefinitionId, String tenantId, String varName) {}
+    Long processDefinitionKey, String tenantId, String varName) {}

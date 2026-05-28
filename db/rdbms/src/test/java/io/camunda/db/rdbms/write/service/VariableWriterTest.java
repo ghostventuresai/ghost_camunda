@@ -49,7 +49,7 @@ class VariableWriterTest {
     when(model.truncateValue(anyInt(), anyInt())).thenReturn(truncatedModel);
     when(model.variableKey()).thenReturn(123L);
     when(truncatedModel.variableKey()).thenReturn(123L);
-    when(truncatedModel.processDefinitionId()).thenReturn("process-def-id");
+    when(truncatedModel.processDefinitionKey()).thenReturn(456L);
     when(truncatedModel.tenantId()).thenReturn("tenant-id");
     when(truncatedModel.name()).thenReturn("var-name");
 
