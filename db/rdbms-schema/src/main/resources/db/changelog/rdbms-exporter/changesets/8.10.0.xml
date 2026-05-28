@@ -322,4 +322,26 @@
     </sql>
   </changeSet>
 
+  <changeSet id="create_process_def_var_name_lookup_table" author="camunda">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="${prefix}PROCESS_DEF_VAR_NAME_LOOKUP"/>
+      </not>
+    </preConditions>
+    <createTable tableName="${prefix}PROCESS_DEF_VAR_NAME_LOOKUP">
+      <column name="PROCESS_DEFINITION_ID" type="NVARCHAR(${userCharColumnSize})">
+        <constraints nullable="false" primaryKey="true"/>
+      </column>
+      <column name="TENANT_ID" type="NVARCHAR(${userCharColumnSize})">
+        <constraints nullable="false" primaryKey="true"/>
+      </column>
+      <column name="VAR_NAME" type="NVARCHAR(${userCharColumnSize})">
+        <constraints nullable="false" primaryKey="true"/>
+      </column>
+      <column name="REF_COUNT" type="INTEGER">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+  </changeSet>
+
 </databaseChangeLog>

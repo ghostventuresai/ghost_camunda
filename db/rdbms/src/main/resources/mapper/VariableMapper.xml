@@ -196,4 +196,22 @@
       SET PROCESS_DEFINITION_ID = #{processDefinitionId}
       WHERE VAR_KEY = #{variableKey}
   </update>
+
+  <select id="findProcessDefinitionIdsForProcessInstances" resultType="java.lang.String">
+    SELECT DISTINCT PROCESS_DEFINITION_ID
+    FROM ${prefix}VARIABLE
+    WHERE PROCESS_INSTANCE_KEY IN
+    <foreach collection="processInstanceKeys" item="key" open="(" separator="," close=")">
+      #{key}
+    </foreach>
+  </select>
+
+  <select id="findProcessDefinitionIdsForRootProcessInstances" resultType="java.lang.String">
+    SELECT DISTINCT PROCESS_DEFINITION_ID
+    FROM ${prefix}VARIABLE
+    WHERE ROOT_PROCESS_INSTANCE_KEY IN
+    <foreach collection="rootProcessInstanceKeys" item="key" open="(" separator="," close=")">
+      #{key}
+    </foreach>
+  </select>
 </mapper>

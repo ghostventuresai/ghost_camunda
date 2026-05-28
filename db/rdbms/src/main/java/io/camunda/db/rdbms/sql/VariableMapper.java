@@ -26,6 +26,18 @@ public interface VariableMapper extends ProcessInstanceDependantMapper {
 
   List<VariableEntity> search(VariableDbQuery filter);
 
+  /**
+   * Returns the distinct PROCESS_DEFINITION_ID values for variables whose PROCESS_INSTANCE_KEY is
+   * in the given list.
+   */
+  List<String> findProcessDefinitionIdsForProcessInstances(List<Long> processInstanceKeys);
+
+  /**
+   * Returns the distinct PROCESS_DEFINITION_ID values for variables whose ROOT_PROCESS_INSTANCE_KEY
+   * is in the given list.
+   */
+  List<String> findProcessDefinitionIdsForRootProcessInstances(List<Long> rootProcessInstanceKeys);
+
   record MigrateToProcessDto(Long variableKey, String processDefinitionId) {
 
     public static class Builder implements ObjectBuilder<MigrateToProcessDto> {

@@ -8,8 +8,10 @@
 package io.camunda.db.rdbms.write.service;
 
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
+import io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper;
 import io.camunda.db.rdbms.sql.VariableMapper;
 import io.camunda.db.rdbms.write.RdbmsWriterConfig;
+import io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel;
 import io.camunda.db.rdbms.write.domain.VariableDbModel;
 import io.camunda.db.rdbms.write.queue.BatchInsertDto;
 import io.camunda.db.rdbms.write.queue.ContextType;
@@ -17,22 +19,28 @@ import io.camunda.db.rdbms.write.queue.ExecutionQueue;
 import io.camunda.db.rdbms.write.queue.InsertVariableMerger;
 import io.camunda.db.rdbms.write.queue.QueueItem;
 import io.camunda.db.rdbms.write.queue.WriteStatementType;
+import java.util.List;
 
 public class VariableWriter extends ProcessInstanceDependant implements RdbmsWriter {
 
   private final ExecutionQueue executionQueue;
   private final VendorDatabaseProperties vendorDatabaseProperties;
   private final RdbmsWriterConfig config;
+  private final VariableMapper variableMapper;
+  private final ProcessDefinitionVariableNameLookupMapper lookupMapper;
 
   public VariableWriter(
       final ExecutionQueue executionQueue,
       final VariableMapper mapper,
       final VendorDatabaseProperties vendorDatabaseProperties,
-      final RdbmsWriterConfig config) {
+      final RdbmsWriterConfig config,
+      final ProcessDefinitionVariableNameLookupMapper lookupMapper) {
     super(mapper);
     this.executionQueue = executionQueue;
     this.vendorDatabaseProperties = vendorDatabaseProperties;
     this.config = config;
+    this.variableMapper = mapper;
+    this.lookupMapper = lookupMapper;
   }
 
   public void create(final VariableDbModel variable) {
@@ -55,6 +63,17 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
               "io.camunda.db.rdbms.sql.VariableMapper.insert",
               new BatchInsertDto<>(truncatedVariable)));
     }
+
+    executionQueue.executeInQueue(
+        new QueueItem(
+            ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
+            WriteStatementType.INSERT,
+            truncatedVariable.variableKey(),
+            "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.upsertLookupEntry",
+            new ProcessDefinitionVariableNameLookupDbModel(
+                truncatedVariable.processDefinitionId(),
+                truncatedVariable.tenantId(),
+                truncatedVariable.name())));
   }
 
   public void update(final VariableDbModel variable) {
@@ -79,5 +98,38 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
             new VariableMapper.MigrateToProcessDto.Builder()
                 .variableKey(variableKey)
                 .processDefinitionId(processDefinitionId)));
+  }
+
+  @Override
+  public int deleteProcessInstanceRelatedData(
+      final List<Long> processInstanceKeys, final int limit) {
+    final List<String> affectedProcessDefinitionIds =
+        variableMapper.findProcessDefinitionIdsForProcessInstances(processInstanceKeys);
+
+    final int deletedRows = super.deleteProcessInstanceRelatedData(processInstanceKeys, limit);
+
+    if (deletedRows > 0 && !affectedProcessDefinitionIds.isEmpty()) {
+      lookupMapper.recalculateRefCounts(affectedProcessDefinitionIds);
+      lookupMapper.deleteZeroRefCountEntries(affectedProcessDefinitionIds);
+    }
+
+    return deletedRows;
+  }
+
+  @Override
+  public int deleteRootProcessInstanceRelatedData(
+      final List<Long> rootProcessInstanceKeys, final int limit) {
+    final List<String> affectedProcessDefinitionIds =
+        variableMapper.findProcessDefinitionIdsForRootProcessInstances(rootProcessInstanceKeys);
+
+    final int deletedRows =
+        super.deleteRootProcessInstanceRelatedData(rootProcessInstanceKeys, limit);
+
+    if (deletedRows > 0 && !affectedProcessDefinitionIds.isEmpty()) {
+      lookupMapper.recalculateRefCounts(affectedProcessDefinitionIds);
+      lookupMapper.deleteZeroRefCountEntries(affectedProcessDefinitionIds);
+    }
+
+    return deletedRows;
   }
 }
