@@ -73,10 +73,11 @@ import org.slf4j.Logger;
 
 public final class OpenSearchArchiverRepository extends OpensearchRepository
     implements ArchiverRepository {
+
+  private static final int SCROLL_SIZE = 1000;
   private static final Time REINDEX_SCROLL_TIMEOUT = Time.of(t -> t.time("30s"));
   private static final Slices AUTO_SLICES =
       Slices.builder().calculation(SlicesCalculation.Auto).build();
-
   private final int partitionId;
   private final HistoryConfiguration config;
   private final IndexTemplateDescriptor listViewTemplateDescriptor;
@@ -307,6 +308,7 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
     final var request =
         new DeleteByQueryRequest.Builder()
             .index(sourceIndexName)
+            .scrollSize(SCROLL_SIZE)
             .slices(AUTO_SLICES)
             .conflicts(Conflicts.Proceed)
             .query(buildFilterQuery(keysByField, filters))
@@ -342,7 +344,11 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
 
     final var request =
         new ReindexRequest.Builder()
-            .source(src -> src.index(sourceIndexName).query(buildFilterQuery(keysByField, filters)))
+            .source(
+                src ->
+                    src.index(sourceIndexName)
+                        .query(buildFilterQuery(keysByField, filters))
+                        .size(SCROLL_SIZE))
             .dest(dest -> dest.index(destinationIndexName))
             .conflicts(Conflicts.Proceed)
             .scroll(REINDEX_SCROLL_TIMEOUT)
