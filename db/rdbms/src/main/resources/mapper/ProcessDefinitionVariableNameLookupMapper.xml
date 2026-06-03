@@ -87,6 +87,23 @@
   </insert>
 
   <!--
+    Decrements REF_COUNT by 1 for the given (processDefinitionKey, tenantId, varName) tuple.
+    Only applied while REF_COUNT is greater than 0 to avoid negative counts.
+  -->
+  <update id="decrementRefCount"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    SET REF_COUNT = REF_COUNT - 1
+    WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
+      AND <choose>
+            <when test="tenantId != null">TENANT_ID = #{tenantId}</when>
+            <otherwise>TENANT_ID IS NULL</otherwise>
+          </choose>
+      AND VAR_NAME = #{varName}
+      AND REF_COUNT &gt; 0
+  </update>
+
+  <!--
     Deletes a single lookup entry with REF_COUNT = 0 for the given
     (processDefinitionKey, tenantId, varName) tuple.
   -->
