@@ -113,8 +113,7 @@ public class AtomixTransportTest {
             (Function<AtomixCluster, ClientTransport>)
                 (cluster) -> {
                   final var messagingService = cluster.getMessagingService();
-                  return transportFactory.createClientTransport(
-                      messagingService, TopicSupplier.withPrefix(TOPIC_PREFIX));
+                  return transportFactory.createClientTransport(messagingService);
                 },
             (Function<AtomixCluster, ServerTransport>)
                 (cluster) -> {
@@ -142,8 +141,7 @@ public class AtomixTransportTest {
             (Function<AtomixCluster, ClientTransport>)
                 (cluster) -> {
                   final var messagingService = cluster.getMessagingService();
-                  return transportFactory.createClientTransport(
-                      messagingService, TopicSupplier.withPrefix(TOPIC_PREFIX));
+                  return transportFactory.createClientTransport(messagingService);
                 },
             (Function<AtomixCluster, ServerTransport>)
                 (cluster) -> {

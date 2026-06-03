@@ -14,7 +14,6 @@ import io.camunda.zeebe.scheduler.future.ActorFuture;
 import io.camunda.zeebe.scheduler.future.CompletableActorFuture;
 import io.camunda.zeebe.transport.ClientRequest;
 import io.camunda.zeebe.transport.ClientTransport;
-import io.camunda.zeebe.transport.impl.AtomixServerTransport.TopicSupplier;
 import java.net.ConnectException;
 import java.time.Duration;
 import java.util.function.Predicate;
@@ -33,19 +32,18 @@ public final class AtomixClientTransportAdapter extends Actor implements ClientT
       "Failed to send request to %s, no remote address found.";
 
   private final MessagingService messagingService;
-  private final TopicSupplier topicSupplier;
 
   public AtomixClientTransportAdapter(final MessagingService messagingService) {
-    this(messagingService, TopicSupplier.withLegacyTopicName());
-  }
-
-  public AtomixClientTransportAdapter(
-      final MessagingService messagingService, final TopicSupplier topicSupplier) {
     this.messagingService = messagingService;
-    this.topicSupplier = topicSupplier;
   }
 
+  // NullAway 0.13.x has a known bug where it misreads @Nullable type arguments from class files
+  // when checking override compatibility, seeing Supplier<String> instead of Supplier<@Nullable
+  // String> for the interface declaration. Both the interface and this implementation explicitly
+  // use
+  // Supplier<@Nullable String>; the suppression can be removed once NullAway is upgraded.
   @Override
+  @SuppressWarnings("NullAway")
   public ActorFuture<DirectBuffer> sendRequestWithRetry(
       final Supplier<@Nullable String> nodeAddressSupplier,
       final Predicate<DirectBuffer> responseValidator,
@@ -56,6 +54,7 @@ public final class AtomixClientTransportAdapter extends Actor implements ClientT
   }
 
   @Override
+  @SuppressWarnings("NullAway")
   public ActorFuture<DirectBuffer> sendRequest(
       final Supplier<@Nullable String> nodeAddressSupplier,
       final ClientRequest clientRequest,
@@ -63,6 +62,7 @@ public final class AtomixClientTransportAdapter extends Actor implements ClientT
     return sendRequestInternal(nodeAddressSupplier, r -> true, clientRequest, false, timeout);
   }
 
+  @SuppressWarnings("NullAway")
   private ActorFuture<DirectBuffer> sendRequestInternal(
       final Supplier<@Nullable String> nodeAddressSupplier,
       final Predicate<DirectBuffer> responseValidator,
@@ -78,7 +78,9 @@ public final class AtomixClientTransportAdapter extends Actor implements ClientT
 
     final var partitionId = clientRequest.getPartitionId();
     final var requestType = clientRequest.getRequestType();
-    final var topicName = topicSupplier.apply(partitionId, requestType);
+    final var topicName =
+        AtomixServerTransport.topicName(
+            clientRequest.getPartitionGroup(), partitionId, requestType);
 
     final var requestFuture = new CompletableActorFuture<DirectBuffer>();
     final var requestContext =
