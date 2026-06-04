@@ -112,7 +112,7 @@ public class RdbmsWriters {
       final HistoryDeletionMapper historyDeletionMapper,
       final AgentInstanceMapper agentInstanceMapper,
       final WaitStateMapper waitStateMapper,
-      final ProcessDefinitionVariableNameLookupMapper processDefinitionVariableNameLookupMapper) {
+      final ProcessDefinitionVariableNameLookupMapper pdVariableNameLookupMapper) {
     this.executionQueue = executionQueue;
     this.exporterPositionService = exporterPositionService;
     this.vendorDatabaseProperties = vendorDatabaseProperties;
@@ -142,7 +142,8 @@ public class RdbmsWriters {
         new IncidentWriter(executionQueue, incidentMapper, vendorDatabaseProperties));
     writers.put(
         ProcessDefinitionWriter.class,
-        new ProcessDefinitionWriter(processDefinitionMapper, executionQueue));
+        new ProcessDefinitionWriter(
+            processDefinitionMapper, pdVariableNameLookupMapper, executionQueue));
     writers.put(
         ProcessInstanceWriter.class,
         new ProcessInstanceWriter(processInstanceMapper, executionQueue));
@@ -154,7 +155,7 @@ public class RdbmsWriters {
             variableMapper,
             vendorDatabaseProperties,
             config,
-            processDefinitionVariableNameLookupMapper));
+            pdVariableNameLookupMapper));
     writers.put(RoleWriter.class, new RoleWriter(executionQueue));
     writers.put(UserWriter.class, new UserWriter(executionQueue));
     writers.put(UserTaskWriter.class, new UserTaskWriter(executionQueue, userTaskMapper));

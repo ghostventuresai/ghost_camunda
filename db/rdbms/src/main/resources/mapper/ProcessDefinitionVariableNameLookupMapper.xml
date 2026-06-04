@@ -14,7 +14,7 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="postgresql">
     INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey}, #{tenantId, jdbcType=NVARCHAR}, #{varName}, 1)
+    VALUES (#{processDefinitionKey}, #{tenantId, jdbcType=VARCHAR}, #{varName}, 1)
     ON CONFLICT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME)
     DO UPDATE SET REF_COUNT = ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP.REF_COUNT + 1
   </insert>
@@ -87,36 +87,138 @@
   </insert>
 
   <!--
-    Decrements REF_COUNT by 1 for the given (processDefinitionKey, tenantId, varName) tuple.
-    Only applied while REF_COUNT is greater than 0 to avoid negative counts.
+    Decrements REF_COUNT for every (processDefinitionKey, tenantId, varName) combination that is
+    referenced by the variables of the given process instances. The decrement amount equals the
+    number of variable rows for each combination (one increment was recorded per variable creation).
+    The join through PROCESS_INSTANCE resolves the processDefinitionKey that was stored at create
+    time. Only applied where REF_COUNT is sufficient to avoid going negative.
   -->
-  <update id="decrementRefCount"
-    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel">
-    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
-    SET REF_COUNT = REF_COUNT - 1
-    WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
-      AND <choose>
-            <when test="tenantId != null">TENANT_ID = #{tenantId}</when>
-            <otherwise>TENANT_ID IS NULL</otherwise>
-          </choose>
-      AND VAR_NAME = #{varName}
-      AND REF_COUNT &gt; 0
+
+  <!-- PostgreSQL -->
+  <update id="decrementRefCount" databaseId="postgresql">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    SET REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub
+    WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+      AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+      AND lk.VAR_NAME = sub.VAR_NAME
+      AND lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MySQL -->
+  <update id="decrementRefCount" databaseId="mysql">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+         AND lk.VAR_NAME = sub.VAR_NAME
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MariaDB -->
+  <update id="decrementRefCount" databaseId="mariadb">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+         AND lk.VAR_NAME = sub.VAR_NAME
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- H2 -->
+  <update id="decrementRefCount" databaseId="h2">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    SET REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub
+    WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+      AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+      AND lk.VAR_NAME = sub.VAR_NAME
+      AND lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- Oracle: MERGE used because Oracle does not support UPDATE ... FROM -->
+  <update id="decrementRefCount" databaseId="oracle">
+    MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    USING (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub ON (lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+        AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+        AND lk.VAR_NAME = sub.VAR_NAME)
+    WHEN MATCHED THEN UPDATE SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MSSQL -->
+  <update id="decrementRefCount" databaseId="mssql">
+    UPDATE lk
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
+         AND lk.VAR_NAME = sub.VAR_NAME
+    WHERE lk.REF_COUNT &gt;= sub.cnt
   </update>
 
   <!--
-    Deletes a single lookup entry with REF_COUNT = 0 for the given
-    (processDefinitionKey, tenantId, varName) tuple.
+    Deletes lookup entries with REF_COUNT = 0 for any process definition associated with the given
+    process instances. Scoped to the relevant process definitions to avoid touching unrelated rows.
   -->
-  <delete id="deleteZeroRefCountEntry"
-    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel">
+  <delete id="deleteZeroRefCountEntry">
     DELETE FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
-    WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
-      AND <choose>
-            <when test="tenantId != null">TENANT_ID = #{tenantId}</when>
-            <otherwise>TENANT_ID IS NULL</otherwise>
-          </choose>
-      AND VAR_NAME = #{varName}
-      AND REF_COUNT = 0
+    WHERE REF_COUNT = 0
+      AND PROCESS_DEFINITION_KEY IN (
+        SELECT DISTINCT pi.PROCESS_DEFINITION_KEY
+        FROM ${prefix}PROCESS_INSTANCE pi
+        WHERE pi.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+      )
+  </delete>
+
+  <!-- Removes all lookup entries for the given process definitions, used when a process definition is deleted. -->
+  <delete id="deleteByProcessDefinitionKeys">
+    DELETE FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    WHERE PROCESS_DEFINITION_KEY IN
+    <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
   </delete>
 
 </mapper>

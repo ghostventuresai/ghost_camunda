@@ -8,6 +8,7 @@
 package io.camunda.db.rdbms.sql;
 
 import io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel;
+import java.util.List;
 
 public interface ProcessDefinitionVariableNameLookupMapper {
 
@@ -18,14 +19,19 @@ public interface ProcessDefinitionVariableNameLookupMapper {
   void upsertLookupEntry(ProcessDefinitionVariableNameLookupDbModel model);
 
   /**
-   * Decrements REF_COUNT by 1 for the given (processDefinitionKey, tenantId, varName) tuple. The
-   * decrement is only applied while REF_COUNT is greater than 0 to avoid negative counts.
+   * For each distinct (processDefinitionKey, tenantId, varName) combination found in the VARIABLE
+   * table for the given process instance keys, decrements REF_COUNT by the number of matching
+   * variable rows. The join through PROCESS_INSTANCE resolves the processDefinitionKey. Only
+   * applied while REF_COUNT is sufficient to avoid negative counts.
    */
-  void decrementRefCount(ProcessDefinitionVariableNameLookupDbModel model);
+  void decrementRefCount(List<Long> processInstanceKeys);
 
   /**
-   * Deletes a single lookup entry if its REF_COUNT is 0 for the given (processDefinitionKey,
-   * tenantId, varName) tuple.
+   * Deletes lookup entries with REF_COUNT = 0 whose PROCESS_DEFINITION_KEY belongs to any of the
+   * given process instances.
    */
-  void deleteZeroRefCountEntry(ProcessDefinitionVariableNameLookupDbModel model);
+  void deleteZeroRefCountEntry(List<Long> processInstanceKeys);
+
+  /** Deletes all lookup entries for the given process definition keys, regardless of REF_COUNT. */
+  void deleteByProcessDefinitionKeys(List<Long> processDefinitionKeys);
 }

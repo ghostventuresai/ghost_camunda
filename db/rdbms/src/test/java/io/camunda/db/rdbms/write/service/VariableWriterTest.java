@@ -83,38 +83,6 @@ class VariableWriterTest {
   }
 
   @Test
-  void shouldDeleteVariableLookupEntry() {
-    final var model = mock(VariableDbModel.class);
-    when(model.variableKey()).thenReturn(123L);
-    when(model.tenantId()).thenReturn("tenant-id");
-    when(model.name()).thenReturn("var-name");
-
-    writer.delete(model, 456L);
-
-    verify(executionQueue)
-        .executeInQueue(
-            argThat(
-                queueItem ->
-                    queueItem.contextType() == ContextType.PROCESS_DEF_VAR_NAME_LOOKUP
-                        && queueItem.statementType() == WriteStatementType.UPDATE
-                        && queueItem
-                            .statementId()
-                            .equals(
-                                "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.decrementRefCount")));
-
-    verify(executionQueue)
-        .executeInQueue(
-            argThat(
-                queueItem ->
-                    queueItem.contextType() == ContextType.PROCESS_DEF_VAR_NAME_LOOKUP
-                        && queueItem.statementType() == WriteStatementType.DELETE
-                        && queueItem
-                            .statementId()
-                            .equals(
-                                "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.deleteZeroRefCountEntry")));
-  }
-
-  @Test
   void shouldUpdateVariable() {
     when(vendorDatabaseProperties.variableValuePreviewSize()).thenReturn(1000);
     when(vendorDatabaseProperties.charColumnMaxBytes()).thenReturn(4000);

@@ -19,6 +19,7 @@ import io.camunda.db.rdbms.write.queue.ExecutionQueue;
 import io.camunda.db.rdbms.write.queue.InsertVariableMerger;
 import io.camunda.db.rdbms.write.queue.QueueItem;
 import io.camunda.db.rdbms.write.queue.WriteStatementType;
+import java.util.List;
 
 public class VariableWriter extends ProcessInstanceDependant implements RdbmsWriter {
 
@@ -65,6 +66,8 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
               new BatchInsertDto<>(truncatedVariable)));
     }
 
+    // Generate lookup table entry for the variable if it is associated with a process definition.
+    // This allows efficient autocomplete searches for process definition variables.
     if (processDefinitionKey != null) {
       executionQueue.executeInQueue(
           new QueueItem(
@@ -77,30 +80,28 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
     }
   }
 
-  public void delete(final VariableDbModel variable, final Long processDefinitionKey) {
-    if (processDefinitionKey == null) {
-      return;
+  @Override
+  public int deleteProcessInstanceRelatedData(
+      final List<Long> processInstanceKeys, final int limit) {
+
+    if (processInstanceKeys != null && !processInstanceKeys.isEmpty()) {
+      executionQueue.executeInQueue(
+          new QueueItem(
+              ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
+              WriteStatementType.UPDATE,
+              -1L,
+              "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.decrementRefCount",
+              processInstanceKeys));
+
+      executionQueue.executeInQueue(
+          new QueueItem(
+              ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
+              WriteStatementType.DELETE,
+              -1L,
+              "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.deleteZeroRefCountEntry",
+              processInstanceKeys));
     }
-
-    final var lookupEntry =
-        new ProcessDefinitionVariableNameLookupDbModel(
-            processDefinitionKey, variable.tenantId(), variable.name());
-
-    executionQueue.executeInQueue(
-        new QueueItem(
-            ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
-            WriteStatementType.UPDATE,
-            variable.variableKey(),
-            "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.decrementRefCount",
-            lookupEntry));
-
-    executionQueue.executeInQueue(
-        new QueueItem(
-            ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
-            WriteStatementType.DELETE,
-            variable.variableKey(),
-            "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.deleteZeroRefCountEntry",
-            lookupEntry));
+    return super.deleteProcessInstanceRelatedData(processInstanceKeys, limit);
   }
 
   public void update(final VariableDbModel variable) {
