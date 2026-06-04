@@ -29,14 +29,48 @@ public class ExporterContextTest {
 
   public ExporterContext makeExporterContext(
       final int partitionId, final String exporterId, final MeterRegistry underlying) {
+    return makeExporterContext(partitionId, "default", exporterId, underlying);
+  }
+
+  public ExporterContext makeExporterContext(
+      final int partitionId,
+      final String physicalTenant,
+      final String exporterId,
+      final MeterRegistry underlying) {
     return new ExporterContext(
         LOG,
         new ExporterTestConfiguration<>(exporterId, Collections.emptyMap()),
         partitionId,
+        physicalTenant,
         "",
         null,
         underlying,
         FIXED_INSTANT_SOURCE);
+  }
+
+  @Test
+  void shouldReturnDefaultPhysicalTenant() {
+    // given
+    final var context = makeExporterContext(1, "TestExporter", new SimpleMeterRegistry());
+
+    // when
+    final var physicalTenant = context.getPhysicalTenant();
+
+    // then
+    assertThat(physicalTenant).isEqualTo("default");
+  }
+
+  @Test
+  void shouldReturnExplicitPhysicalTenant() {
+    // given
+    final var context =
+        makeExporterContext(1, "tenant-a", "TestExporter", new SimpleMeterRegistry());
+
+    // when
+    final var physicalTenant = context.getPhysicalTenant();
+
+    // then
+    assertThat(physicalTenant).isEqualTo("tenant-a");
   }
 
   @Test
