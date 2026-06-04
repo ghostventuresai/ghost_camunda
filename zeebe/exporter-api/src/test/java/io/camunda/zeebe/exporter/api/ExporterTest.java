@@ -151,6 +151,11 @@ public final class ExporterTest {
     }
 
     @Override
+    public String getPhysicalTenant() {
+      return "default";
+    }
+
+    @Override
     public String getClusterId() {
       return "";
     }
