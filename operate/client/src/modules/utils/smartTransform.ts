@@ -7,6 +7,7 @@
  */
 
 import type {VariableFilterOperator} from 'modules/stores/variableFilter';
+import type {ProcessInstanceVariableValueFilter} from '@camunda/camunda-api-zod-schemas/8.10';
 
 const STRUCTURAL_CHARS_RE = /[{}[\]"]/;
 
@@ -49,7 +50,7 @@ const smartTransformValue = (raw: string): unknown => {
 const toStringFilterProperty = (
   operator: VariableFilterOperator,
   value: unknown,
-): Record<string, unknown> => {
+): ProcessInstanceVariableValueFilter => {
   switch (operator) {
     case 'equals':
       return {$eq: JSON.stringify(value)};
