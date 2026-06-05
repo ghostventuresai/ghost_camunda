@@ -28,8 +28,7 @@ warn[msg] {
 }
 
 deny[msg] {
-    # only enforced on workflows that opted-in
-    input.env.GHA_BEST_PRACTICES_LINTER == "enabled"
+    is_push_or_schedule_or_bestpractices_workflow
 
     count(get_jobs_without_cihealth(input.jobs)) > 0
 
@@ -183,6 +182,14 @@ get_jobs_without_cihealth(jobInput) = jobs_without_cihealth {
         # temporary for docker-build-helm-integration.yml workflow from alwaysgreen
         job_id != "format-identifier"
         job_id != "should-run"
+        # observed via a dependent observer job to avoid registering Vault
+        # secrets in the data-producing job's scope, which would cause GHA's
+        # cross-job output substring guard to drop `stale_data` (the masked
+        # gcloud_sa_key value contains `camunda`, which matches every PR URL
+        # in the stale_data JSON). See `observe-collect-status` job in
+        # stale-backport-tracker.yml. Follow-up: amend this rule to accept a
+        # dependent observer job natively instead of maintaining whitelist.
+        job_id != "collect-stale-backports"
 
         # not enforced on jobs that invoke other reusable workflows (instead enforced there)
         not job.uses
@@ -315,4 +322,18 @@ get_jobs_without_printmetadata(jobInput) = jobs_without_printmetadata {
         }
         count(printmetadata_steps) == 0
     }
+}
+
+# multiple functions with the same name act as logical OR
+is_push_or_schedule_or_bestpractices_workflow {
+    # "on:" is parsed as boolean true by the YAML 1.1 parser
+    input["true"].push
+}
+is_push_or_schedule_or_bestpractices_workflow {
+    # "on:" is parsed as boolean true by the YAML 1.1 parser
+    input["true"].schedule
+}
+is_push_or_schedule_or_bestpractices_workflow {
+    # only enforced on workflows that opted-in
+    input.env.GHA_BEST_PRACTICES_LINTER == "enabled"
 }

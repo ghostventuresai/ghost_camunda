@@ -13,17 +13,19 @@ import io.camunda.security.api.context.CamundaAuthenticationConverter;
 import io.camunda.security.api.model.config.AuthenticationMethod;
 import io.camunda.security.api.model.config.initialization.ConfiguredUser;
 import io.camunda.security.api.model.config.oidc.OidcConfiguration;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.core.port.in.OidcProviderConfigurationPort;
 import io.camunda.security.core.port.out.MembershipPort;
 import io.camunda.security.oidc.CachingOidcClaimsProvider;
 import io.camunda.security.oidc.NoopOidcClaimsProvider;
 import io.camunda.security.oidc.OidcClaimsProvider;
 import io.camunda.security.oidc.OidcUserInfoClient;
+import io.camunda.security.spring.CamundaSecurityLibraryProperties;
 import io.camunda.security.spring.annotation.ConditionalOnAuthenticationMethod;
 import io.camunda.security.spring.converter.LazyTokenClaimsConverter;
 import io.camunda.security.spring.converter.OidcTokenAuthenticationConverter;
 import io.camunda.security.spring.converter.OidcUserAuthenticationConverter;
 import io.camunda.security.spring.handler.OAuth2AuthenticationExceptionHandler;
+import io.camunda.security.spring.oidc.AssertionJwkProvider;
 import io.camunda.security.spring.oidc.JWSKeySelectorFactory;
 import io.camunda.security.spring.oidc.OidcAccessTokenDecoderFactory;
 import io.camunda.security.spring.oidc.TokenValidatorFactory;
@@ -99,15 +101,15 @@ public class OidcOverrideBeansConfiguration {
   private static final KeyValues CAMUNDA_AUTHENTICATION_OBSERVATION_DOMAIN_IDENTITY_TAGS =
       KeyValues.of("domain", "identity");
 
-  private final SecurityConfiguration securityConfiguration;
+  private final CamundaSecurityLibraryProperties cslProperties;
 
-  public OidcOverrideBeansConfiguration(final SecurityConfiguration securityConfiguration) {
-    this.securityConfiguration = securityConfiguration;
+  public OidcOverrideBeansConfiguration(final CamundaSecurityLibraryProperties cslProperties) {
+    this.cslProperties = cslProperties;
   }
 
   @PostConstruct
   public void verifyOidcConfiguration() {
-    final List<ConfiguredUser> users = securityConfiguration.getInitialization().getUsers();
+    final List<ConfiguredUser> users = cslProperties.getInitialization().getUsers();
     if (users != null && !users.isEmpty()) {
       throw new IllegalStateException(
           "Creation of initial users is not supported with `OIDC` authentication method");
@@ -116,9 +118,9 @@ public class OidcOverrideBeansConfiguration {
 
   @Bean
   public LazyTokenClaimsConverter tokenClaimsConverter(
-      final SecurityConfiguration securityConfiguration, final MembershipPort membershipPort) {
+      final CamundaSecurityLibraryProperties cslProperties, final MembershipPort membershipPort) {
     return new LazyTokenClaimsConverter(
-        securityConfiguration.getAuthentication().getOidc(), membershipPort);
+        cslProperties.getAuthentication().getOidc(), membershipPort);
   }
 
   @Bean
@@ -188,12 +190,12 @@ public class OidcOverrideBeansConfiguration {
   @Bean
   @ConditionalOnMissingBean(OidcClaimsProvider.class)
   public OidcClaimsProvider oidcClaimsProvider(
-      final SecurityConfiguration securityConfiguration,
+      final CamundaSecurityLibraryProperties cslProperties,
       final ClientRegistrationRepository clientRegistrationRepository,
-      final OidcAuthenticationConfigurationRepository oidcProviderRepository,
+      final OidcProviderConfigurationPort oidcProviderRepository,
       @Qualifier("oidcUserInfoHttpClient") final HttpClient oidcUserInfoHttpClient,
       final MeterRegistry meterRegistry) {
-    final var oidc = securityConfiguration.getAuthentication().getOidc();
+    final var oidc = cslProperties.getAuthentication().getOidc();
     if (oidc == null || !oidc.getUserInfoAugmentation().isEnabled()) {
       return new NoopOidcClaimsProvider();
     }
@@ -232,7 +234,7 @@ public class OidcOverrideBeansConfiguration {
       final OidcAccessTokenDecoderFactory oidcAccessTokenDecoderFactory,
       final LazyTokenClaimsConverter tokenClaimsConverter,
       final HttpServletRequest request,
-      final OidcAuthenticationConfigurationRepository oidcProviderRepository) {
+      final OidcProviderConfigurationPort oidcProviderRepository) {
     return new OidcUserAuthenticationConverter(
         authorizedClientRepository,
         oidcAccessTokenDecoderFactory,
@@ -240,12 +242,6 @@ public class OidcOverrideBeansConfiguration {
         request,
         buildAdditionalJwkSetUrisByIssuer(oidcProviderRepository),
         buildPreferIdTokenClaimsByRegistrationId(oidcProviderRepository));
-  }
-
-  @Bean
-  public OidcAuthenticationConfigurationRepository oidcProviderRepository(
-      final SecurityConfiguration securityConfiguration) {
-    return new OidcAuthenticationConfigurationRepository(securityConfiguration);
   }
 
   private List<ClientRegistration> extractClientRegistrations(
@@ -264,26 +260,25 @@ public class OidcOverrideBeansConfiguration {
 
   @Bean
   public TokenValidatorFactory tokenValidatorFactory(
-      final SecurityConfiguration securityConfiguration,
-      final OidcAuthenticationConfigurationRepository oidcAuthenticationConfigurationRepository) {
+      final CamundaSecurityLibraryProperties cslProperties,
+      final OidcProviderConfigurationPort oidcAuthenticationConfigurationRepository) {
     // SaaS validators stay in the host. The CSL factory composes the base validator chain
     // (timestamp + optional audience) and tacks on the host's SaaS validators via extras.
     final List<OAuth2TokenValidator<Jwt>> extraValidators = new ArrayList<>();
-    if (securityConfiguration.getSaas().isConfigured()) {
-      extraValidators.add(
-          new OrganizationValidator(securityConfiguration.getSaas().getOrganizationId()));
-      extraValidators.add(new ClusterValidator(securityConfiguration.getSaas().getClusterId()));
+    if (cslProperties.getSaas().isConfigured()) {
+      extraValidators.add(new OrganizationValidator(cslProperties.getSaas().getOrganizationId()));
+      extraValidators.add(new ClusterValidator(cslProperties.getSaas().getClusterId()));
     }
     return new TokenValidatorFactory(
         oidcAuthenticationConfigurationRepository.getOidcAuthenticationConfigurations(),
-        securityConfiguration.getAuthentication().getOidc().getClockSkew(),
+        cslProperties.getAuthentication().getOidc().getClockSkew(),
         extraValidators);
   }
 
   @Bean
   public JwtDecoderFactory<ClientRegistration> idTokenDecoderFactory(
       final TokenValidatorFactory tokenValidatorFactory,
-      final OidcAuthenticationConfigurationRepository oidcAuthenticationConfigurationRepository,
+      final OidcProviderConfigurationPort oidcAuthenticationConfigurationRepository,
       final ClientRegistrationRepository clientRegistrationRepository) {
     final var decoderFactory = new OidcIdTokenDecoderFactory();
     decoderFactory.setJwtValidatorFactory(tokenValidatorFactory::createTokenValidator);
@@ -324,7 +319,7 @@ public class OidcOverrideBeansConfiguration {
   public JwtDecoder jwtDecoder(
       final OidcAccessTokenDecoderFactory oidcAccessTokenDecoderFactory,
       final ClientRegistrationRepository clientRegistrationRepository,
-      final OidcAuthenticationConfigurationRepository oidcProviderRepository) {
+      final OidcProviderConfigurationPort oidcProviderRepository) {
     final var clientRegistrations = extractClientRegistrations(clientRegistrationRepository);
 
     final var additionalJwkSetUrisByIssuer =
@@ -355,7 +350,7 @@ public class OidcOverrideBeansConfiguration {
   }
 
   private Map<String, List<String>> buildAdditionalJwkSetUrisByIssuer(
-      final OidcAuthenticationConfigurationRepository oidcProviderRepository) {
+      final OidcProviderConfigurationPort oidcProviderRepository) {
     return oidcProviderRepository.getOidcAuthenticationConfigurations().values().stream()
         .filter(
             config ->
@@ -378,21 +373,15 @@ public class OidcOverrideBeansConfiguration {
   }
 
   private Map<String, Boolean> buildPreferIdTokenClaimsByRegistrationId(
-      final OidcAuthenticationConfigurationRepository oidcProviderRepository) {
+      final OidcProviderConfigurationPort oidcProviderRepository) {
     return oidcProviderRepository.getOidcAuthenticationConfigurations().entrySet().stream()
         .filter(entry -> entry.getValue().isPreferIdTokenClaims())
         .collect(toMap(Map.Entry::getKey, entry -> Boolean.TRUE));
   }
 
   @Bean
-  public AssertionJwkProvider assertionJwkProvider(
-      final OidcAuthenticationConfigurationRepository oidcAuthenticationConfigurationRepository) {
-    return new AssertionJwkProvider(oidcAuthenticationConfigurationRepository);
-  }
-
-  @Bean
   public OidcTokenEndpointCustomizer oidcTokenEndpointCustomizer(
-      final OidcAuthenticationConfigurationRepository oidcAuthenticationConfigurationRepository,
+      final OidcProviderConfigurationPort oidcAuthenticationConfigurationRepository,
       final AssertionJwkProvider assertionJwkProvider,
       final ObjectProvider<ObservationRegistry> observationRegistry) {
     return new OidcTokenEndpointCustomizer(
@@ -452,12 +441,6 @@ public class OidcOverrideBeansConfiguration {
 
     oauthUserService.setRestOperations(restTemplate);
     return oidcUserService;
-  }
-
-  @Bean
-  @ConditionalOnSecondaryStorageEnabled
-  public WebappRedirectStrategy webappRedirectStrategy() {
-    return new WebappRedirectStrategy();
   }
 
   /**

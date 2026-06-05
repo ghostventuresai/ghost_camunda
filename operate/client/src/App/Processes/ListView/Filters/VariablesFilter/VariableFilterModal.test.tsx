@@ -6,6 +6,13 @@
  * except in compliance with the Camunda License 1.0.
  */
 
+vi.mock('modules/feature-flags', async () => {
+  const actual = await vi.importActual<typeof import('modules/feature-flags')>(
+    'modules/feature-flags',
+  );
+  return {...actual, IS_VARIABLE_FILTER_V2_ENABLED: false};
+});
+
 import {render, screen} from 'modules/testing-library';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {Paths} from 'modules/Routes';
@@ -531,5 +538,70 @@ describe('<VariableFilterModal />', () => {
       .forEach((input) => {
         expect(input).not.toBeVisible();
       });
+  });
+
+  it('should show truncation warning when contains operator is selected', async () => {
+    const {user} = render(<VariableFilterModal />, {wrapper: getWrapper()});
+
+    await user.click(screen.getByRole('combobox', {name: 'Operator'}));
+    await user.click(screen.getByText('contains'));
+
+    expect(
+      screen.getByText(
+        '"contains" searches only the first ~8 000 characters of a variable value. Matches in longer values may not be returned.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('should show truncation warning when one of multiple conditions uses contains', async () => {
+    variableFilterStore.setConditions([
+      {name: 'status', operator: 'equals', value: '"active"'},
+    ]);
+    const {user} = render(<VariableFilterModal />, {wrapper: getWrapper()});
+
+    await user.click(screen.getByRole('button', {name: 'Add condition'}));
+    const operatorDropdowns = screen.getAllByRole('combobox', {
+      name: 'Operator',
+    });
+    await user.click(operatorDropdowns[1]!);
+    await user.click(screen.getByText('contains'));
+
+    expect(
+      screen.getByText(
+        '"contains" searches only the first ~8 000 characters of a variable value. Matches in longer values may not be returned.',
+      ),
+    ).toBeInTheDocument();
+
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Remove condition',
+    });
+    await user.click(deleteButtons[1]!);
+
+    expect(
+      screen.queryByText(
+        '"contains" searches only the first ~8 000 characters of a variable value. Matches in longer values may not be returned.',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should hide truncation warning when operator is changed away from contains', async () => {
+    const {user} = render(<VariableFilterModal />, {wrapper: getWrapper()});
+
+    await user.click(screen.getByRole('combobox', {name: 'Operator'}));
+    await user.click(screen.getByText('contains'));
+    expect(
+      screen.getByText(
+        '"contains" searches only the first ~8 000 characters of a variable value. Matches in longer values may not be returned.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', {name: 'Operator'}));
+    await user.click(screen.getByText('equals'));
+
+    expect(
+      screen.queryByText(
+        '"contains" searches only the first ~8 000 characters of a variable value. Matches in longer values may not be returned.',
+      ),
+    ).not.toBeInTheDocument();
   });
 });

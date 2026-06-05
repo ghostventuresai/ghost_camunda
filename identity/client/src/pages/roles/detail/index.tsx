@@ -9,7 +9,6 @@
 import { FC } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { OverflowMenu, OverflowMenuItem, Section, Stack } from "@carbon/react";
-import { spacing01, spacing02, spacing03 } from "@carbon/elements";
 import useTranslate from "src/utility/localization";
 import { useApi } from "src/utility/api";
 import NotFound from "src/pages/not-found";
@@ -27,14 +26,18 @@ import Members from "src/pages/roles/detail/members";
 import Groups from "src/pages/roles/detail/groups";
 import MappingRules from "src/pages/roles/detail/mapping-rules";
 import Clients from "src/pages/roles/detail/clients";
-import { isProtectedRole } from "src/pages/roles/protected-roles";
 
 type DetailsProps = {
   isOIDC: boolean;
   isCamundaGroupsEnabled: boolean;
+  defaultRoleIds: string[];
 };
 
-const Details: FC<DetailsProps> = ({ isOIDC, isCamundaGroupsEnabled }) => {
+const Details: FC<DetailsProps> = ({
+  isOIDC,
+  isCamundaGroupsEnabled,
+  defaultRoleIds,
+}) => {
   const navigate = useNavigate();
   const { t } = useTranslate("roles");
   const { id = "", tab = "details" } = useParams<{
@@ -60,17 +63,17 @@ const Details: FC<DetailsProps> = ({ isOIDC, isCamundaGroupsEnabled }) => {
   return (
     <StackPage>
       <>
-        <Stack gap={spacing02}>
+        <Stack gap="2">
           <Breadcrumbs items={[{ href: "/roles", title: t("roles") }]} />
           {loading && !role ? (
             <DetailPageHeaderFallback hasOverflowMenu={false} />
           ) : (
             <Flex>
               {role && (
-                <Stack gap={spacing03}>
-                  <Stack orientation="horizontal" gap={spacing01}>
+                <Stack gap="3">
+                  <Stack orientation="horizontal" gap="1">
                     <PageHeadline>{role.name}</PageHeadline>
-                    {!isProtectedRole(role.roleId) && (
+                    {!defaultRoleIds.includes(role.roleId) && (
                       <OverflowMenu ariaLabel={t("openRoleContextMenu")}>
                         <OverflowMenuItem
                           itemText={t("editRole")}

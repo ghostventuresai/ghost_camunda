@@ -5,16 +5,17 @@
   "scripts": {
     "test": "playwright test",
     "test:local": "node --env-file=.env ./runTest.js",
-    "lint": "tsc && eslint .",
+    "lint": "tsc && eslint . && npm run check:testrail-ids",
     "lint:fix": "eslint . --fix",
+    "check:testrail-ids": "playwright test --list --reporter=./scripts/check-automation-id-length.ts",
     "responses:regenerate": "assert-json-body extract"
   },
   "devDependencies": {
     "@inquirer/prompts": "^8.0.0",
     "@playwright/test": "^1.51.0",
     "@types/node": "^24.0.0",
-    "@typescript-eslint/eslint-plugin": "8.59.3",
-    "@typescript-eslint/parser": "8.59.3",
+    "@typescript-eslint/eslint-plugin": "8.60.0",
+    "@typescript-eslint/parser": "8.60.0",
     "assert-json-body": "^1.7.1",
     "eslint": "9.39.4",
     "eslint-config-prettier": "^10.0.2",
@@ -40,5 +41,5 @@
     "dotenv": "^17.0.0",
     "mailslurp-client": "^17.0.0"
   },
-  "packageManager": "npm@11.15.0"
+  "packageManager": "npm@11.16.0"
 }

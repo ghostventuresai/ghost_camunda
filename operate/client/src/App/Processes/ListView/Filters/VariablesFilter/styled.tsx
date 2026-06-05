@@ -12,12 +12,25 @@ import {styles} from '@carbon/elements';
 import {IconContainer, IconButton} from 'modules/components/IconInput/styled';
 
 const ModalContent = styled.div`
+  position: relative;
   min-height: 350px;
+  overflow: hidden;
+
+  && {
+    margin-bottom: 0;
+  }
+
+  .cds--autoalign .cds--list-box__menu {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  }
 `;
 
 const Description = styled.p`
-  margin: 0;
   ${styles.bodyShort01};
+
+  && {
+    margin: 0;
+  }
 `;
 
 const FilterRow = styled.div`
@@ -67,6 +80,33 @@ const EditorToolbar = styled.div`
   padding-bottom: var(--cds-spacing-03);
 `;
 
+const ConditionRowsScroll = styled.div`
+  max-height: clamp(7.5rem, calc(84vh - 22rem), 24rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+`;
+
+const SwitcherWrap = styled.div`
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+
+  .cds--content-switcher,
+  .cds--content-switcher-btn {
+    flex: 0 0 auto;
+  }
+`;
+
+const JsonEditorWrap = styled.div<{$invalid?: boolean}>`
+  border: 1px solid
+    ${({$invalid}) =>
+      $invalid ? 'var(--cds-support-error)' : 'var(--cds-border-subtle-01)'};
+  border-radius: 4px;
+  overflow: hidden;
+  min-height: 280px;
+`;
+
 export {
   ModalContent,
   Description,
@@ -76,4 +116,7 @@ export {
   ConditionList,
   ConditionItem,
   EditorToolbar,
+  ConditionRowsScroll,
+  SwitcherWrap,
+  JsonEditorWrap,
 };

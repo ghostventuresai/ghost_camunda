@@ -60,8 +60,8 @@
 
     <!-- DATABASE -->
     <!-- Elasticsearch-->
-    <version.elasticsearch>8.19.15</version.elasticsearch>
-    <version.elasticsearch-java-client>8.19.14</version.elasticsearch-java-client>
+    <version.elasticsearch>8.19.16</version.elasticsearch>
+    <version.elasticsearch-java-client>8.19.16</version.elasticsearch-java-client>
     <!-- The least supported elasticsearch version we should test against-->
     <elasticsearch.test.version>8.19.11</elasticsearch.test.version>
     <!-- The least supported opensearch version we should test against-->
@@ -76,7 +76,7 @@
     <!-- testing config -->
     <mockito.version>5.23.0</mockito.version>
     <mockito-inline.version>5.2.0</mockito-inline.version>
-    <mockserver.version>6.0.0</mockserver.version>
+    <mockserver.version>6.1.0</mockserver.version>
     <assertj.version>3.27.7</assertj.version>
     <google-java-format.plugin.version>1.35.0</google-java-format.plugin.version>
     <!-- This is the default profile used for the DB selection in tests -->
@@ -208,7 +208,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-dependency-plugin</artifactId>
-          <version>3.10.0</version>
+          <version>3.11.0</version>
           <configuration>
             <failOnWarning>${dependencyAnalyze.failOnWarning}</failOnWarning>
             <ignoredUnusedDeclaredDependencies combine.children="append">
@@ -373,7 +373,7 @@
         <plugin>
           <groupId>com.diffplug.spotless</groupId>
           <artifactId>spotless-maven-plugin</artifactId>
-          <version>3.5.1</version>
+          <version>3.6.0</version>
           <configuration>
             <java>
               <includes>

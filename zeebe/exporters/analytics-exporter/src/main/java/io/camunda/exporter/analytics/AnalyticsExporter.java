@@ -13,6 +13,7 @@ import io.camunda.exporter.analytics.handler.UsageMetricHandler;
 import io.camunda.zeebe.exporter.api.Exporter;
 import io.camunda.zeebe.exporter.api.context.Context;
 import io.camunda.zeebe.exporter.api.context.Controller;
+import io.camunda.zeebe.exporter.api.context.ScheduledTask;
 import io.camunda.zeebe.protocol.record.Record;
 import io.camunda.zeebe.protocol.record.ValueType;
 import io.camunda.zeebe.protocol.record.intent.ProcessInstanceCreationIntent;
@@ -39,6 +40,8 @@ public class AnalyticsExporter implements Exporter {
   private HandlerRegistry handlers;
   private AnalyticsExporterContext analyticsContext;
   private AnalyticsExporterMetadata metadata;
+  private ScheduledTask metricFlushTask;
+  private ScheduledTask heartbeatTask;
 
   public AnalyticsExporter() {
     this(new OtelSdkManager());
@@ -88,12 +91,24 @@ public class AnalyticsExporter implements Exporter {
             .map(AnalyticsExporterMetadata::deserialize)
             .orElse(new AnalyticsExporterMetadata());
     otelSdkManager.initialize(config, analyticsContext, metadata);
+    scheduleMetricFlush();
+    scheduleHeartbeat();
     LOG.info("Analytics exporter opened");
   }
 
   @Override
   public void close() {
-    otelSdkManager.shutdown();
+    if (metricFlushTask != null) {
+      metricFlushTask.cancel();
+      metricFlushTask = null;
+    }
+    if (heartbeatTask != null) {
+      heartbeatTask.cancel();
+      heartbeatTask = null;
+    }
+    otelSdkManager.close();
+    controller.updateLastExportedRecordPosition(
+        controller.getLastExportedRecordPosition(), metadata.serialize());
     LOG.info("Analytics exporter closed");
   }
 
@@ -104,8 +119,44 @@ public class AnalyticsExporter implements Exporter {
     } catch (final Exception e) {
       SAMPLED_WARN_LOG.warn("Failed to handle record at position {}", record.getPosition(), e);
     }
+    if (metadata.isDirty()) {
+      controller.updateLastExportedRecordPosition(record.getPosition(), metadata.serialize());
+    } else {
+      // No need to serialize the metadata if it didn't change.
+      controller.updateLastExportedRecordPosition(record.getPosition());
+    }
+  }
 
-    controller.updateLastExportedRecordPosition(record.getPosition(), metadata.serialize());
+  private void scheduleMetricFlush() {
+    metricFlushTask =
+        controller.scheduleCancellableTask(
+            config.getPushInterval(), this::flushMetricsAndReschedule);
+  }
+
+  private void flushMetricsAndReschedule() {
+    try {
+      otelSdkManager.flushMetrics();
+    } catch (final Exception e) {
+      SAMPLED_WARN_LOG.warn("Failed to flush metrics", e);
+    } finally {
+      scheduleMetricFlush();
+    }
+  }
+
+  private void scheduleHeartbeat() {
+    heartbeatTask =
+        controller.scheduleCancellableTask(
+            config.getHeartbeatInterval(), this::emitHeartbeatAndReschedule);
+  }
+
+  private void emitHeartbeatAndReschedule() {
+    try {
+      otelSdkManager.emitHeartbeat();
+    } catch (final Exception e) {
+      SAMPLED_WARN_LOG.warn("Failed to emit heartbeat", e);
+    } finally {
+      scheduleHeartbeat();
+    }
   }
 
   /**
@@ -118,11 +169,12 @@ public class AnalyticsExporter implements Exporter {
     try {
       licenseKey = context.getLicenseKey();
     } catch (final NoSuchMethodError e) {
+      LOG.warn("Context.getLicenseKey() not available (pre-8.10 broker); falling back to env var");
       licenseKey = System.getenv(LICENSE_KEY_ENV_VAR);
     }
     if (licenseKey == null || licenseKey.isBlank()) {
       throw new IllegalStateException(
-          "Analytics exporter requires a license key. Set the "
+          "Analytics exporter requires a license key. Set camunda.license.key in configuration or the "
               + LICENSE_KEY_ENV_VAR
               + " environment variable.");
     }

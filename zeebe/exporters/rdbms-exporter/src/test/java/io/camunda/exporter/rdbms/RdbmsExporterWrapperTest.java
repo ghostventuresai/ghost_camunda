@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 
-import io.camunda.db.rdbms.LiquibaseSchemaManager;
+import io.camunda.db.rdbms.RdbmsSchemaManagerRegistry;
 import io.camunda.db.rdbms.RdbmsService;
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
 import io.camunda.db.rdbms.write.RdbmsWriterConfig;
@@ -27,6 +27,7 @@ import io.camunda.zeebe.exporter.common.auditlog.transformers.DecisionRequiremen
 import io.camunda.zeebe.exporter.common.auditlog.transformers.FormAuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.GroupAuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.GroupEntityAuditLogTransformer;
+import io.camunda.zeebe.exporter.common.auditlog.transformers.HistoryDeletionAuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.IncidentResolutionAuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.JobAuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.MappingRuleAuditLogTransformer;
@@ -65,7 +66,7 @@ class RdbmsExporterWrapperTest {
     final RdbmsExporterWrapper exporterWrapper =
         new RdbmsExporterWrapper(
             Mockito.mock(RdbmsService.class),
-            Mockito.mock(LiquibaseSchemaManager.class),
+            Mockito.mock(RdbmsSchemaManagerRegistry.class),
             Mockito.mock(VendorDatabaseProperties.class));
 
     // when
@@ -89,7 +90,7 @@ class RdbmsExporterWrapperTest {
     final RdbmsExporterWrapper exporterWrapper =
         new RdbmsExporterWrapper(
             rdbmsService,
-            Mockito.mock(LiquibaseSchemaManager.class),
+            Mockito.mock(RdbmsSchemaManagerRegistry.class),
             Mockito.mock(VendorDatabaseProperties.class));
 
     // when
@@ -115,6 +116,7 @@ class RdbmsExporterWrapperTest {
             Map.entry(FormAuditLogTransformer.class, ValueType.FORM),
             Map.entry(GroupAuditLogTransformer.class, ValueType.GROUP),
             Map.entry(GroupEntityAuditLogTransformer.class, ValueType.GROUP),
+            Map.entry(HistoryDeletionAuditLogTransformer.class, ValueType.HISTORY_DELETION),
             Map.entry(IncidentResolutionAuditLogTransformer.class, ValueType.INCIDENT),
             Map.entry(MappingRuleAuditLogTransformer.class, ValueType.MAPPING_RULE),
             Map.entry(ProcessInstanceCancelAuditLogTransformer.class, ValueType.PROCESS_INSTANCE),
@@ -169,7 +171,7 @@ class RdbmsExporterWrapperTest {
     final RdbmsExporterWrapper exporterWrapper =
         new RdbmsExporterWrapper(
             rdbmsService,
-            Mockito.mock(LiquibaseSchemaManager.class),
+            Mockito.mock(RdbmsSchemaManagerRegistry.class),
             Mockito.mock(VendorDatabaseProperties.class));
 
     // when
@@ -235,7 +237,7 @@ class RdbmsExporterWrapperTest {
     final RdbmsExporterWrapper exporterWrapper =
         new RdbmsExporterWrapper(
             rdbmsService,
-            Mockito.mock(LiquibaseSchemaManager.class),
+            Mockito.mock(RdbmsSchemaManagerRegistry.class),
             Mockito.mock(VendorDatabaseProperties.class));
 
     // when

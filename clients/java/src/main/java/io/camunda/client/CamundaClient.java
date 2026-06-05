@@ -107,6 +107,7 @@ import io.camunda.client.api.command.UpdateTenantCommandStep1;
 import io.camunda.client.api.command.UpdateTimeoutJobCommandStep1;
 import io.camunda.client.api.command.UpdateUserCommandStep1;
 import io.camunda.client.api.command.UpdateUserTaskCommandStep1;
+import io.camunda.client.api.fetch.AgentInstanceGetRequest;
 import io.camunda.client.api.fetch.AuditLogGetRequest;
 import io.camunda.client.api.fetch.AuthorizationGetRequest;
 import io.camunda.client.api.fetch.AuthorizationsSearchRequest;
@@ -141,6 +142,7 @@ import io.camunda.client.api.fetch.UserTaskGetRequest;
 import io.camunda.client.api.fetch.VariableGetRequest;
 import io.camunda.client.api.response.ActivatedJob;
 import io.camunda.client.api.response.DocumentReferenceResponse;
+import io.camunda.client.api.search.request.AgentInstanceSearchRequest;
 import io.camunda.client.api.search.request.AuditLogSearchRequest;
 import io.camunda.client.api.search.request.BatchOperationItemSearchRequest;
 import io.camunda.client.api.search.request.BatchOperationSearchRequest;
@@ -153,6 +155,7 @@ import io.camunda.client.api.search.request.DecisionDefinitionSearchRequest;
 import io.camunda.client.api.search.request.DecisionInstanceSearchRequest;
 import io.camunda.client.api.search.request.DecisionRequirementsSearchRequest;
 import io.camunda.client.api.search.request.ElementInstanceSearchRequest;
+import io.camunda.client.api.search.request.ElementInstanceWaitStateSearchRequest;
 import io.camunda.client.api.search.request.GlobalTaskListenerSearchRequest;
 import io.camunda.client.api.search.request.GroupsByRoleSearchRequest;
 import io.camunda.client.api.search.request.GroupsByTenantSearchRequest;
@@ -227,6 +230,14 @@ public interface CamundaClient extends AutoCloseable, JobClient {
    */
   static CamundaClientBuilder newClientBuilder() {
     return new CamundaClientBuilderImpl();
+  }
+
+  /**
+   * @return a builder to configure and create a new {@link CamundaClient} based on an existing
+   *     configuration.
+   */
+  static CamundaClientBuilder newClientBuilder(final CamundaClientConfiguration configuration) {
+    return new CamundaClientBuilderImpl().withConfiguration(configuration);
   }
 
   /**
@@ -3256,6 +3267,21 @@ public interface CamundaClient extends AutoCloseable, JobClient {
   AuditLogSearchRequest newAuditLogSearchRequest();
 
   /**
+   * Executes a search request to query element instance wait states.
+   *
+   * <pre>
+   *   camundaClient
+   *    .newElementInstanceWaitStateSearchRequest()
+   *    .filter((f) -> f.processInstanceKey(myProcessInstanceKey))
+   *    .page((p) -> p.limit(100))
+   *    .send();
+   * </pre>
+   *
+   * @return a builder for the element instance wait state search request
+   */
+  ElementInstanceWaitStateSearchRequest newElementInstanceWaitStateSearchRequest();
+
+  /**
    * Executes a search request to query audit logs related to a user task.
    *
    * <pre>
@@ -3546,4 +3572,35 @@ public interface CamundaClient extends AutoCloseable, JobClient {
    * @return a builder for searching global task listeners
    */
   GlobalTaskListenerSearchRequest newGlobalTaskListenerSearchRequest();
+
+  /**
+   * Creates a request to fetch an agent instance by its key.
+   *
+   * <pre>
+   *   camundaClient
+   *       .newAgentInstanceGetRequest(agentInstanceKey)
+   *       .send();
+   * </pre>
+   *
+   * @param agentInstanceKey the key of the agent instance to retrieve
+   * @return a builder for fetching an agent instance
+   */
+  AgentInstanceGetRequest newAgentInstanceGetRequest(long agentInstanceKey);
+
+  /**
+   * Creates a request to search for agent instances.
+   *
+   * <p>Agent instances can be searched with filtering and sorting capabilities:
+   *
+   * <pre>
+   *   camundaClient
+   *       .newAgentInstanceSearchRequest()
+   *       .filter(f -> f.status(AgentInstanceStatus.COMPLETED))
+   *       .sort(s -> s.creationDate().desc())
+   *       .send();
+   * </pre>
+   *
+   * @return a builder for searching agent instances
+   */
+  AgentInstanceSearchRequest newAgentInstanceSearchRequest();
 }

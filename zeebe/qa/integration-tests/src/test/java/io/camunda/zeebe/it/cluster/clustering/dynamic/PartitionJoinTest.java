@@ -8,6 +8,7 @@
 package io.camunda.zeebe.it.cluster.clustering.dynamic;
 
 import static io.camunda.zeebe.it.cluster.clustering.dynamic.Utils.assertChangeIsPlanned;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.camunda.zeebe.management.cluster.PlannedOperationsResponse;
 import io.camunda.zeebe.qa.util.actuator.ClusterActuator;
@@ -20,7 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 final class PartitionJoinTest {
-  private static final Duration JOIN_TIMEOUT = Duration.ofSeconds(20);
+  private static final Duration JOIN_TIMEOUT = Duration.ofMinutes(2);
 
   @ParameterizedTest
   @MethodSource("testScenarios")
@@ -50,7 +51,7 @@ final class PartitionJoinTest {
       final var join = runOperation(cluster, scenario.operation());
       assertChangeIsPlanned(join);
       Awaitility.await("Requested change is completed in time")
-          .atMost(Duration.ofSeconds(30))
+          .atMost(JOIN_TIMEOUT)
           .untilAsserted(() -> ClusterActuatorAssert.assertThat(cluster).hasCompletedChanges(join));
       ClusterActuatorAssert.assertThat(cluster).hasAppliedChanges(join);
       // when
@@ -62,8 +63,30 @@ final class PartitionJoinTest {
           .untilAsserted(
               () -> ClusterActuatorAssert.assertThat(cluster).hasCompletedChanges(leave));
       ClusterActuatorAssert.assertThat(cluster).hasAppliedChanges(leave);
+      assertPartitionIsAbsent(cluster, scenario);
       cluster.awaitHealthyTopology();
     }
+  }
+
+  private void assertPartitionIsAbsent(final TestCluster cluster, final Scenario scenario) {
+    Awaitility.await("broker no longer reports partition in gRPC topology")
+        .atMost(JOIN_TIMEOUT)
+        .untilAsserted(
+            () -> {
+              try (final var client =
+                  cluster.newClientBuilder().preferRestOverGrpc(false).build()) {
+                final var topology = client.newTopologyRequest().send().join();
+                assertThat(topology.getBrokers())
+                    .filteredOn(b -> b.getNodeId() == scenario.operation().brokerId())
+                    .hasSize(1)
+                    .element(0)
+                    .satisfies(
+                        b ->
+                            assertThat(b.getPartitions())
+                                .noneMatch(
+                                    p -> p.getPartitionId() == scenario.operation().partitionId()));
+              }
+            });
   }
 
   static Stream<Scenario> testScenarios() {

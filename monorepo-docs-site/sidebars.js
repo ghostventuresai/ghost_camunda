@@ -17,10 +17,14 @@ const sidebars = {
     'index',
     'monorepo-devops-team-processes',
     'collaboration-guidelines',
-    'ci',
-    'ci-runbooks',
+    {
+      type: 'category',
+      label: 'CI',
+      link: { type: 'doc', id: 'ci' },
+      items: ['ci-runbooks', 'flaky-test-gate'],
+    },
     'infrastructure-services',
-    'renovate-pr-handling',
+    'processes',
     'release',
     {
       type: 'category',

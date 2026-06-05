@@ -110,6 +110,7 @@ const mockJob = {
   type: 'httpService',
   worker: 'worker-1',
   retries: 3,
+  priority: 0,
   deadline: '2023-01-15T10:10:00.000Z',
   customHeaders: {timeout: '30s'},
   state: 'CREATED',
@@ -340,6 +341,18 @@ describe('<DetailsTab />', () => {
 
     expect(await screen.findByText('Retries Left')).toBeInTheDocument();
     expect(screen.getByTestId('retries-left-count')).toHaveTextContent('3');
+  });
+
+  it('should display job priority when available', async () => {
+    mockFetchElementInstance('123456789').withSuccess(mockElementInstance);
+    mockSearchJobs().withSuccess(searchResult([{...mockJob, priority: 50}]));
+
+    render(<DetailsTab />, {
+      wrapper: getWrapper('elementId=Task_1&elementInstanceKey=123456789'),
+    });
+
+    expect(await screen.findByText('Job Priority')).toBeInTheDocument();
+    expect(screen.getByTestId('job-priority')).toHaveTextContent('50');
   });
 
   it('should hide job retries when no job exists', async () => {
@@ -789,5 +802,86 @@ describe('<DetailsTab />', () => {
     expect(screen.queryByText('Message Name')).not.toBeInTheDocument();
     expect(screen.queryByText('Correlation Key')).not.toBeInTheDocument();
     expect(screen.queryByText('Subscription State')).not.toBeInTheDocument();
+  });
+
+  it('should display inner instance data, not child data, when anchorElementId is set', async () => {
+    const AD_HOC_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="true">
+    <bpmn:adHocSubProcess id="ad_hoc_subprocess" name="Ad Hoc">
+      <bpmn:userTask id="user_task_in_ad_hoc_subprocess" name="User Task" />
+    </bpmn:adHocSubProcess>
+  </bpmn:process>
+</bpmn:definitions>`;
+
+    const mockInnerInstance = {
+      elementInstanceKey: 'inner-1',
+      elementId: 'ad_hoc_subprocess',
+      elementName: 'Ad Hoc Sub Process Inner Instance',
+      type: 'AD_HOC_SUB_PROCESS_INNER_INSTANCE',
+      state: 'ACTIVE',
+      startDate: '2023-01-15T10:00:00.000Z',
+      endDate: null,
+      processDefinitionId: 'process-def-1',
+      processInstanceKey: PROCESS_INSTANCE_ID,
+      processDefinitionKey: PROCESS_DEFINITION_KEY,
+      hasIncident: false,
+      tenantId: '<default>',
+      rootProcessInstanceKey: null,
+      incidentKey: null,
+    } satisfies ElementInstance;
+
+    mockFetchProcessDefinitionXml().withSuccess(AD_HOC_XML);
+    mockFetchElementInstance('inner-1').withSuccess(mockInnerInstance);
+
+    render(<DetailsTab />, {
+      wrapper: getWrapper(
+        'elementId=ad_hoc_subprocess&elementInstanceKey=inner-1&anchorElementId=user_task_in_ad_hoc_subprocess',
+      ),
+    });
+
+    expect(await screen.findByText('Element Instance Key')).toBeInTheDocument();
+    expect(screen.getByText('inner-1')).toBeInTheDocument();
+    expect(screen.getByText('Execution Duration')).toBeInTheDocument();
+  });
+
+  it('should display child instance data when no anchorElementId is set', async () => {
+    const AD_HOC_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="true">
+    <bpmn:adHocSubProcess id="ad_hoc_subprocess" name="Ad Hoc">
+      <bpmn:userTask id="user_task_in_ad_hoc_subprocess" name="User Task" />
+    </bpmn:adHocSubProcess>
+  </bpmn:process>
+</bpmn:definitions>`;
+
+    const mockChildInstance = {
+      elementInstanceKey: 'child-1',
+      elementId: 'user_task_in_ad_hoc_subprocess',
+      elementName: 'User Task',
+      type: 'USER_TASK',
+      state: 'ACTIVE',
+      startDate: '2023-01-15T10:00:00.000Z',
+      endDate: null,
+      processDefinitionId: 'process-def-1',
+      processInstanceKey: PROCESS_INSTANCE_ID,
+      processDefinitionKey: PROCESS_DEFINITION_KEY,
+      hasIncident: false,
+      tenantId: '<default>',
+      rootProcessInstanceKey: null,
+      incidentKey: null,
+    } satisfies ElementInstance;
+
+    mockFetchProcessDefinitionXml().withSuccess(AD_HOC_XML);
+    mockFetchElementInstance('child-1').withSuccess(mockChildInstance);
+
+    render(<DetailsTab />, {
+      wrapper: getWrapper(
+        'elementId=user_task_in_ad_hoc_subprocess&elementInstanceKey=child-1',
+      ),
+    });
+
+    expect(await screen.findByText('Element Instance Key')).toBeInTheDocument();
+    expect(screen.getByText('child-1')).toBeInTheDocument();
   });
 });

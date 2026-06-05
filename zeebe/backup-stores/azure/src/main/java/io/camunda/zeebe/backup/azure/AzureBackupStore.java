@@ -12,6 +12,7 @@ import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobServiceClient;
 import com.azure.storage.blob.BlobServiceClientBuilder;
+import com.azure.storage.blob.batch.BlobBatchClientBuilder;
 import com.azure.storage.blob.models.ListBlobsOptions;
 import com.azure.storage.common.StorageSharedKeyCredential;
 import io.camunda.zeebe.backup.api.Backup;
@@ -28,13 +29,14 @@ import io.camunda.zeebe.backup.common.BackupStoreException.UnexpectedManifestSta
 import io.camunda.zeebe.backup.common.Manifest;
 import io.camunda.zeebe.backup.common.Manifest.StatusCode;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
@@ -55,15 +57,13 @@ public final class AzureBackupStore implements BackupStore {
   public static final String SNAPSHOT_FILESET_NAME = "snapshot";
   public static final String SEGMENTS_FILESET_NAME = "segments";
   public static final String METADATA_OBJECT_NAME = "metadata.json";
-  static final int MAX_CONCURRENT_SAVES = 128;
+  static final int MAX_CONCURRENT_FILE_OPERATIONS = 128;
   private static final Logger LOG = LoggerFactory.getLogger(AzureBackupStore.class);
   private final ExecutorService executor;
-  private final Semaphore saveSemaphore = new Semaphore(MAX_CONCURRENT_SAVES);
   private final ReentrantLock containerCreationLock = new ReentrantLock();
   private final FileSetManager fileSetManager;
   private final ManifestManager manifestManager;
   private final BlobContainerClient blobContainerClient;
-  private final AzureBackupConfig config;
   private volatile boolean containerCreated;
 
   AzureBackupStore(final AzureBackupConfig config) {
@@ -71,13 +71,21 @@ public final class AzureBackupStore implements BackupStore {
   }
 
   AzureBackupStore(final AzureBackupConfig config, final BlobServiceClient client) {
-    this.config = config;
-    executor = Executors.newVirtualThreadPerTaskExecutor();
+    executor =
+        Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("zeebe-backup-azure-", 0).factory());
     blobContainerClient = getContainerClient(client, config);
     final boolean createContainer = isCreateContainer(config);
     containerCreated = !createContainer;
 
-    fileSetManager = new FileSetManager(blobContainerClient, createContainer);
+    final var blobBatchClient = new BlobBatchClientBuilder(client).buildClient();
+    fileSetManager =
+        new FileSetManager(
+            blobContainerClient,
+            blobBatchClient,
+            createContainer,
+            executor,
+            MAX_CONCURRENT_FILE_OPERATIONS);
     manifestManager = new ManifestManager(blobContainerClient, createContainer);
   }
 
@@ -142,17 +150,8 @@ public final class AzureBackupStore implements BackupStore {
 
   @Override
   public CompletableFuture<Void> save(final Backup backup) {
-    return CompletableFuture.runAsync(
-            () -> {
-              try {
-                saveSemaphore.acquire();
-              } catch (final InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException("Interrupted while waiting to save backup", e);
-              }
-            },
-            executor)
-        .thenApplyAsync(ignored -> manifestManager.createInitialManifest(backup), executor)
+    return CompletableFuture.supplyAsync(
+            () -> manifestManager.createInitialManifest(backup), executor)
         .thenComposeAsync(
             persistedManifest -> {
               final var snapshotFuture =
@@ -189,8 +188,7 @@ public final class AzureBackupStore implements BackupStore {
                 throw e;
               }
             },
-            executor)
-        .whenComplete((ignored, error) -> saveSemaphore.release());
+            executor);
   }
 
   @Override
@@ -225,8 +223,11 @@ public final class AzureBackupStore implements BackupStore {
                 "Cannot delete Backup with id '%s', must be marked as deleted."
                     .formatted(id.toString()));
           }
-          fileSetManager.delete(id, SNAPSHOT_FILESET_NAME);
-          fileSetManager.delete(id, SEGMENTS_FILESET_NAME);
+          final var snapshotUrls = fileSetManager.collectBlobUrls(id, SNAPSHOT_FILESET_NAME);
+          final var segmentUrls = fileSetManager.collectBlobUrls(id, SEGMENTS_FILESET_NAME);
+          final List<String> allUrls = new ArrayList<>(snapshotUrls);
+          allUrls.addAll(segmentUrls);
+          fileSetManager.deleteBlobs(allUrls);
           manifestManager.deleteManifest(manifest);
         },
         executor);

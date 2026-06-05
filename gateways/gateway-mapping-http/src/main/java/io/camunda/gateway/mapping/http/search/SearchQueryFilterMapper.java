@@ -55,6 +55,7 @@ import io.camunda.search.filter.DecisionDefinitionFilter;
 import io.camunda.search.filter.DecisionInstanceFilter;
 import io.camunda.search.filter.DecisionRequirementsFilter;
 import io.camunda.search.filter.DeployedResourceFilter;
+import io.camunda.search.filter.ElementInstanceWaitStateFilter;
 import io.camunda.search.filter.FilterBuilders;
 import io.camunda.search.filter.FlowNodeInstanceFilter;
 import io.camunda.search.filter.GlobalJobStatisticsFilter;
@@ -251,6 +252,9 @@ public class SearchQueryFilterMapper {
       ofNullable(filter.getRetries())
           .map(mapToIntegerOperations("retries", validationErrors))
           .ifPresent(builder::retriesOperations);
+      ofNullable(filter.getPriority())
+          .map(mapToIntegerOperations("priority", validationErrors))
+          .ifPresent(builder::priorityOperations);
       ofNullable(filter.getCreationTime())
           .map(mapToOffsetDateTimeOperations("creationTime", validationErrors))
           .ifPresent(builder::creationTimeOperations);
@@ -906,6 +910,35 @@ public class SearchQueryFilterMapper {
     return validationErrors.isEmpty() ? Either.right(builder) : Either.left(validationErrors);
   }
 
+  static Either<List<String>, ElementInstanceWaitStateFilter> toElementInstanceWaitStateFilter(
+      final io.camunda.gateway.protocol.model.@Nullable ElementInstanceWaitStateFilter filter) {
+    final var builder = new ElementInstanceWaitStateFilter.Builder();
+    final List<String> validationErrors = new ArrayList<>();
+    if (filter != null) {
+      Optional.ofNullable(filter.getElementInstanceKey())
+          .map(mapToKeyOperations("elementInstanceKey", validationErrors))
+          .ifPresent(builder::elementInstanceKeyOperations);
+      Optional.ofNullable(filter.getProcessInstanceKey())
+          .map(mapToKeyOperations("processInstanceKey", validationErrors))
+          .ifPresent(builder::processInstanceKeyOperations);
+      Optional.ofNullable(filter.getRootProcessInstanceKey())
+          .map(mapToKeyOperations("rootProcessInstanceKey", validationErrors))
+          .ifPresent(builder::rootProcessInstanceKeyOperations);
+      Optional.ofNullable(filter.getElementId())
+          .map(mapToStringOperations())
+          .ifPresent(builder::elementIdOperations);
+      Optional.ofNullable(filter.getElementType())
+          .map(mapToStringOperations())
+          .ifPresent(builder::elementTypeOperations);
+      Optional.ofNullable(filter.getWaitStateType())
+          .map(mapToStringOperations())
+          .ifPresent(builder::waitStateTypeOperations);
+    }
+    return validationErrors.isEmpty()
+        ? Either.right(builder.build())
+        : Either.left(validationErrors);
+  }
+
   static Either<List<String>, UserTaskFilter> toUserTaskFilter(
       final io.camunda.gateway.protocol.model.@Nullable UserTaskFilter filter) {
     final var builder = FilterBuilders.userTask();
@@ -1515,6 +1548,15 @@ public class SearchQueryFilterMapper {
             .map(elementInstanceKeyMapper)
             .forEach(builder::elementInstanceKeyOperations);
       }
+      ofNullable(filter.getProcessDefinitionId())
+          .map(mapToStringOperations())
+          .ifPresent(builder::processDefinitionIdOperations);
+      ofNullable(filter.getProcessDefinitionVersion())
+          .map(mapToIntegerOperations("processDefinitionVersion", validationErrors))
+          .ifPresent(builder::processDefinitionVersionOperations);
+      ofNullable(filter.getProcessDefinitionVersionTag())
+          .map(mapToStringOperations())
+          .ifPresent(builder::versionTagOperations);
     }
 
     return validationErrors.isEmpty()

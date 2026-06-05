@@ -37,6 +37,7 @@
 /.github/workflows/docs*                                 @camunda/monorepo-devops-team
 /.github/workflows/generate-concurrency-group.yml        @camunda/monorepo-devops-team
 /.github/workflows/generate-snapshot-docker-tag.yml      @camunda/monorepo-devops-team
+/.github/workflows/maven-dependency-snapshot.yml         @camunda/monorepo-devops-team
 /.github/workflows/issue-add-support-label.yml           @camunda/monorepo-devops-team
 /.github/workflows/labeler.yml                           @camunda/monorepo-devops-team
 /.github/workflows/preview-env*                          @camunda/monorepo-devops-team
@@ -141,7 +142,16 @@
 #################
 
 # AI Assistant Instructions
-/CLAUDE.md  @camunda/orchestration-cluster
+/CLAUDE.md      @camunda/orchestration-cluster
+/AGENTS.md      @camunda/orchestration-cluster
+/.claude/skills/ @camunda/orchestration-cluster
+/.claude/skills/load-test-ops/ @camunda/reliability-testing
+
+# CI skills
+/.claude/skills/act-testing/**             @camunda/monorepo-devops-team
+/.claude/skills/ci-security-compliance/**  @camunda/monorepo-devops-team
+/.claude/skills/ci-validation/**           @camunda/monorepo-devops-team
+/.claude/skills/ci-workflow-authoring/**   @camunda/monorepo-devops-team
 
 # Engine-expert skill
 /.claude/skills/engine-expert/  @korthout @camunda/core-features

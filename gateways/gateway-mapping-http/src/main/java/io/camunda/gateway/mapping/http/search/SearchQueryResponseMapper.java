@@ -14,10 +14,8 @@ import static io.camunda.gateway.mapping.http.util.KeyUtil.keyToStringOrNull;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
 import static java.util.Optional.ofNullable;
-import static java.util.stream.Collectors.toMap;
 import static org.apache.commons.lang3.StringUtils.defaultIfEmpty;
 
-import io.camunda.authentication.entity.CamundaUserDTO;
 import io.camunda.gateway.mapping.http.util.KeyUtil;
 import io.camunda.gateway.protocol.model.AgentInstanceDefinition;
 import io.camunda.gateway.protocol.model.AgentInstanceLimits;
@@ -62,6 +60,8 @@ import io.camunda.gateway.protocol.model.DecisionRequirementsSearchQueryResult;
 import io.camunda.gateway.protocol.model.ElementInstanceResult;
 import io.camunda.gateway.protocol.model.ElementInstanceSearchQueryResult;
 import io.camunda.gateway.protocol.model.ElementInstanceStateEnum;
+import io.camunda.gateway.protocol.model.ElementInstanceWaitStateQueryResult;
+import io.camunda.gateway.protocol.model.ElementInstanceWaitStateResult;
 import io.camunda.gateway.protocol.model.EvaluatedDecisionInputItem;
 import io.camunda.gateway.protocol.model.EvaluatedDecisionOutputItem;
 import io.camunda.gateway.protocol.model.FormResult;
@@ -95,6 +95,7 @@ import io.camunda.gateway.protocol.model.JobTimeSeriesStatisticsItem;
 import io.camunda.gateway.protocol.model.JobTimeSeriesStatisticsQueryResult;
 import io.camunda.gateway.protocol.model.JobTypeStatisticsItem;
 import io.camunda.gateway.protocol.model.JobTypeStatisticsQueryResult;
+import io.camunda.gateway.protocol.model.JobWaitStateDetails;
 import io.camunda.gateway.protocol.model.JobWorkerStatisticsItem;
 import io.camunda.gateway.protocol.model.JobWorkerStatisticsQueryResult;
 import io.camunda.gateway.protocol.model.MappingRuleResult;
@@ -104,6 +105,7 @@ import io.camunda.gateway.protocol.model.MessageSubscriptionResult;
 import io.camunda.gateway.protocol.model.MessageSubscriptionSearchQueryResult;
 import io.camunda.gateway.protocol.model.MessageSubscriptionStateEnum;
 import io.camunda.gateway.protocol.model.MessageSubscriptionTypeEnum;
+import io.camunda.gateway.protocol.model.MessageWaitStateDetails;
 import io.camunda.gateway.protocol.model.OwnerTypeEnum;
 import io.camunda.gateway.protocol.model.PermissionTypeEnum;
 import io.camunda.gateway.protocol.model.ProcessDefinitionElementStatisticsQueryResult;
@@ -154,6 +156,8 @@ import io.camunda.gateway.protocol.model.UserTaskStateEnum;
 import io.camunda.gateway.protocol.model.VariableResult;
 import io.camunda.gateway.protocol.model.VariableSearchQueryResult;
 import io.camunda.gateway.protocol.model.VariableSearchResult;
+import io.camunda.gateway.protocol.model.WaitStateElementTypeEnum;
+import io.camunda.gateway.protocol.model.WaitStateTypeEnum;
 import io.camunda.search.entities.AgentInstanceEntity;
 import io.camunda.search.entities.AuditLogEntity;
 import io.camunda.search.entities.AuthorizationEntity;
@@ -204,9 +208,12 @@ import io.camunda.search.entities.UsageMetricTUStatisticsEntity.UsageMetricTUSta
 import io.camunda.search.entities.UserEntity;
 import io.camunda.search.entities.UserTaskEntity;
 import io.camunda.search.entities.VariableEntity;
+import io.camunda.search.entities.WaitStateEntity;
+import io.camunda.search.entities.WaitStateJobDetails;
+import io.camunda.search.entities.WaitStateMessageDetails;
 import io.camunda.search.query.SearchQueryResult;
 import io.camunda.security.api.model.authz.PermissionType;
-import io.camunda.security.entity.ClusterMetadata.AppName;
+import io.camunda.security.api.model.user.CamundaUserDTO;
 import io.camunda.zeebe.util.collection.Tuple;
 import java.util.Collections;
 import java.util.HashSet;
@@ -638,6 +645,69 @@ public final class SearchQueryResponseMapper {
         .build();
   }
 
+  public static ElementInstanceWaitStateQueryResult toElementInstanceWaitStateQueryResult(
+      final SearchQueryResult<WaitStateEntity> result) {
+    final var page = toSearchQueryPageResponse(result);
+    return ElementInstanceWaitStateQueryResult.Builder.create()
+        .page(page)
+        .items(
+            ofNullable(result.items())
+                .map(SearchQueryResponseMapper::toElementInstanceWaitStateResult)
+                .orElseGet(Collections::emptyList))
+        .build();
+  }
+
+  private static List<ElementInstanceWaitStateResult> toElementInstanceWaitStateResult(
+      final List<WaitStateEntity> instances) {
+    return instances.stream()
+        .map(SearchQueryResponseMapper::toElementInstanceWaitStateResult)
+        .toList();
+  }
+
+  private static ElementInstanceWaitStateResult toElementInstanceWaitStateResult(
+      final WaitStateEntity item) {
+    final var rootKey = keyToStringOrNull(item.rootProcessInstanceKey());
+    final var elementType = WaitStateElementTypeEnum.fromValue(item.elementType().name());
+    final var base =
+        ElementInstanceWaitStateResult.Builder.create()
+            .waitStateType(WaitStateTypeEnum.fromValue(item.details().waitStateType().name()))
+            .processInstanceKey(keyToString(item.processInstanceKey()))
+            .elementInstanceKey(keyToString(item.elementInstanceKey()))
+            .elementId(item.elementId())
+            .elementType(elementType)
+            .tenantId(item.tenantId())
+            .rootProcessInstanceKey(rootKey);
+    return switch (item.details()) {
+      case WaitStateJobDetails(
+              final var jobKey,
+              final var jobType,
+              final var jobKind,
+              final var listenerEventType,
+              final var retries) ->
+          base.jobDetails(
+                  JobWaitStateDetails.Builder.create()
+                      .jobKey(keyToString(jobKey))
+                      .jobType(jobType)
+                      .jobKind(JobKindEnum.fromValue(jobKind.name()))
+                      .listenerEventType(
+                          listenerEventType == null
+                              ? null
+                              : JobListenerEventTypeEnum.fromValue(listenerEventType.name()))
+                      .retries(retries)
+                      .build())
+              .messageDetails(null)
+              .build();
+      case WaitStateMessageDetails(final var messageName, final var correlationKey) ->
+          base.jobDetails(null)
+              .messageDetails(
+                  MessageWaitStateDetails.Builder.create()
+                      .messageName(messageName)
+                      .correlationKey(correlationKey)
+                      .build())
+              .build();
+    };
+  }
+
   public static DecisionInstanceSearchQueryResult toDecisionInstanceSearchQueryResponse(
       final SearchQueryResult<DecisionInstanceEntity> result) {
     final var page = toSearchQueryPageResponse(result);
@@ -783,6 +853,7 @@ public final class SearchQueryResponseMapper {
         .jobKey(keyToString(job.jobKey()))
         .kind(JobKindEnum.fromValue(job.kind().name()))
         .listenerEventType(JobListenerEventTypeEnum.fromValue(job.listenerEventType().name()))
+        .priority(requireNonNullElse(job.priority(), 0))
         .processDefinitionId(job.processDefinitionId())
         .processDefinitionKey(keyToString(job.processDefinitionKey()))
         .processInstanceKey(keyToString(job.processInstanceKey()))
@@ -1248,32 +1319,20 @@ public final class SearchQueryResponseMapper {
         .build();
   }
 
-  public static CamundaUserResult toCamundaUser(final CamundaUserDTO camundaUser) {
+  public static CamundaUserResult toCamundaUser(
+      final CamundaUserDTO camundaUser, final List<TenantEntity> tenants) {
     return CamundaUserResult.Builder.create()
         .authorizedComponents(camundaUser.authorizedComponents())
-        .tenants(toTenants(camundaUser.tenants()))
+        .tenants(toTenants(tenants))
         .groups(camundaUser.groups())
         .roles(camundaUser.roles())
         .salesPlanType(camundaUser.salesPlanType())
-        .c8Links(toCamundaUserResultC8Links(camundaUser.c8Links()))
+        .c8Links(camundaUser.c8Links())
         .canLogout(camundaUser.canLogout())
         .displayName(camundaUser.displayName())
         .email(camundaUser.email())
         .username(camundaUser.username())
         .build();
-  }
-
-  private static Map<String, String> toCamundaUserResultC8Links(
-      final Map<AppName, String> c8Links) {
-    return c8Links.entrySet().stream()
-        .collect(
-            toMap(
-                e -> {
-                  final AppName appName = e.getKey();
-                  return appName == AppName.IDENTITY ? "admin" : appName.getValue();
-                },
-                Map.Entry::getValue,
-                (v1, v2) -> v1));
   }
 
   private static List<DecisionInstanceResult> toDecisionInstances(
@@ -1964,7 +2023,7 @@ public final class SearchQueryResponseMapper {
         .tools(tools)
         .elementId(entity.elementId())
         .processInstanceKey(keyToString(entity.processInstanceKey()))
-        .rootProcessInstanceKey(keyToStringOrNull(entity.rootProcessInstanceKey()))
+        .rootProcessInstanceKey(keyToString(entity.rootProcessInstanceKey()))
         .processDefinitionKey(keyToString(entity.processDefinitionKey()))
         .processDefinitionId(entity.processDefinitionId())
         .processDefinitionVersion(entity.processDefinitionVersion())

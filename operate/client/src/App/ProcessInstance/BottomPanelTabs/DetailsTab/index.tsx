@@ -22,7 +22,6 @@ import {isCamundaUserTask} from 'modules/bpmn-js/utils/isCamundaUserTask';
 import {isMessageEventElement} from 'modules/bpmn-js/utils/isMessageEventElement';
 import {useSearchUserTasks} from 'modules/queries/userTasks/useSearchUserTasks';
 import {useMessageSubscriptions} from 'modules/queries/messageSubscriptions/useMessageSubscriptions';
-import {IS_AI_AGENT_ENABLED} from 'modules/feature-flags';
 import {getClientConfig} from 'modules/utils/getClientConfig';
 import {mergePathname} from 'modules/request/mergePathname';
 import {getExecutionDuration} from './getExecutionDuration';
@@ -31,6 +30,9 @@ import {StructuredList} from 'modules/components/StructuredList';
 import {useProcessInstance} from 'modules/queries/processInstance/useProcessInstance';
 import {useAgentInstanceForElement} from 'modules/queries/agentInstances/useAgentInstanceForElement';
 import {AgentDetails} from './AgentDetails';
+import {useProcessInstancePageParams} from '../../useProcessInstancePageParams';
+import {useElementInstanceInspection} from 'modules/queries/elementInstanceInspection/useElementInstanceInspection';
+import {WaitingStatus} from './WaitingStatus';
 import type {UserTask} from '@camunda/camunda-api-zod-schemas/8.10';
 
 const formatTaskLink = (
@@ -47,9 +49,11 @@ const formatTaskLink = (
 
 const DetailsTab: React.FC = () => {
   const clientConfig = getClientConfig();
+  const {processInstanceId = ''} = useProcessInstancePageParams();
   const {
     resolvedElementInstance,
     selectedElementId,
+    selectedAnchorElementId,
     selectedInstancesCount,
     isFetchingElement,
   } = useProcessInstanceElementSelection();
@@ -59,13 +63,31 @@ const DetailsTab: React.FC = () => {
     processDefinitionKey: processInstance?.processDefinitionKey,
   });
 
-  const businessObject = selectedElementId
-    ? xmlData?.businessObjects[selectedElementId]
+  const effectiveElementId = selectedAnchorElementId ?? selectedElementId;
+  const businessObject = effectiveElementId
+    ? xmlData?.businessObjects[effectiveElementId]
     : null;
 
   const elementInstanceKey =
     resolvedElementInstance?.elementInstanceKey ?? null;
   const resolvedElementType = resolvedElementInstance?.type;
+
+  const {data: inspectionData} = useElementInstanceInspection({
+    processInstanceKey: processInstanceId,
+    elementInstanceKey: elementInstanceKey ?? undefined,
+    enabled:
+      !!elementInstanceKey &&
+      processInstance?.state === 'ACTIVE' &&
+      resolvedElementInstance?.state === 'ACTIVE',
+  });
+
+  const elementWaitStates = useMemo(() => {
+    return (
+      inspectionData?.items?.filter(
+        (item) => item.elementInstanceKey === elementInstanceKey,
+      ) ?? []
+    );
+  }, [inspectionData, elementInstanceKey]);
 
   const {data: calledProcessInstancesSearchResult} = useProcessInstancesSearch(
     {
@@ -134,7 +156,7 @@ const DetailsTab: React.FC = () => {
     agentInstance,
     isLoading: isAgentLoading,
     isError: isAgentError,
-  } = useAgentInstanceForElement(selectedElementId, elementInstanceKey);
+  } = useAgentInstanceForElement(effectiveElementId, elementInstanceKey);
 
   const calledDecisionInstance = decisionInstanceSearchResult?.items?.find(
     (instance) =>
@@ -224,6 +246,18 @@ const DetailsTab: React.FC = () => {
             cellContent: (
               <span data-testid="retries-left-count">{job.retries}</span>
             ),
+          },
+        ],
+      });
+    }
+
+    if (job?.priority !== undefined) {
+      baseRows.push({
+        key: 'job-priority',
+        columns: [
+          {cellContent: 'Job Priority'},
+          {
+            cellContent: <span data-testid="job-priority">{job.priority}</span>,
           },
         ],
       });
@@ -485,14 +519,14 @@ const DetailsTab: React.FC = () => {
         ]}
         rows={rows}
       />
-      {IS_AI_AGENT_ENABLED &&
-        (agentInstance !== undefined || isAgentLoading || isAgentError) && (
-          <AgentDetails
-            agentInstance={agentInstance}
-            isLoading={isAgentLoading}
-            isError={isAgentError}
-          />
-        )}
+      {(agentInstance !== undefined || isAgentLoading || isAgentError) && (
+        <AgentDetails
+          agentInstance={agentInstance}
+          isLoading={isAgentLoading}
+          isError={isAgentError}
+        />
+      )}
+      <WaitingStatus waitStates={elementWaitStates} />
     </Container>
   );
 };

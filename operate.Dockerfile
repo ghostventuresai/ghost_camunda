@@ -1,12 +1,12 @@
 # hadolint global ignore=DL3006
 ARG BASE_IMAGE="reg.mini.dev/1212/openjre-base:25-dev"
-ARG BASE_DIGEST="sha256:818b3c66647e18e69a7f03eef129d764eff8cdca5d7cbd865e5dac1c4ea08368"
+ARG BASE_DIGEST="sha256:f7e1b6cfd840ada00996acc517cc6df30020314fddd9d2761fe762a583c94a7b"
 
 # If you don't have access to Minimus hardened base images, you can use public
 # base images like this instead on your own risk.
 # Simply pass `--build-arg BASE=public` in order to build with the Temurin JDK.
 ARG BASE_IMAGE_PUBLIC="eclipse-temurin:25.0.3_9-jre-noble"
-ARG BASE_DIGEST_PUBLIC="sha256:5742cdb98ef117621ad75f57475ab127db04f344d9c523307cc60b9955bdd676"
+ARG BASE_DIGEST_PUBLIC="sha256:f9bd8815e73632c22985ebb133ec49b9fc4ad5ffe0657594ac02748ad0431ab7"
 ARG BASE="hardened"
 
 ### Base Application Image ###

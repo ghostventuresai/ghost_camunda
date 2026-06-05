@@ -27,33 +27,58 @@ public final class AnalyticsAttributes {
   // OTel semantic convention for events (until Event API is stable)
   public static final AttributeKey<String> EVENT_NAME = AttributeKey.stringKey("event.name");
 
-  // Common
+  // Log domain
   public static final AttributeKey<Long> LOG_POSITION =
       AttributeKey.longKey("camunda.log.position");
-  public static final AttributeKey<Long> SEQUENCE_NUMBER =
-      AttributeKey.longKey("camunda.sequence_number");
-  public static final AttributeKey<String> TENANT_ID = AttributeKey.stringKey("camunda.tenant_id");
+  public static final AttributeKey<Long> LOG_POSITION_START =
+      AttributeKey.longKey("camunda.log.position_start");
+  public static final AttributeKey<Long> LOG_POSITION_END =
+      AttributeKey.longKey("camunda.log.position_end");
 
-  // Process instance
+  // Event domain
+  public static final AttributeKey<Long> EVENT_SEQUENCE_NUMBER =
+      AttributeKey.longKey("camunda.event.sequence_number");
+  public static final AttributeKey<Long> EVENT_TIME_MIN =
+      AttributeKey.longKey("camunda.event.time_min");
+  public static final AttributeKey<Long> EVENT_TIME_MAX =
+      AttributeKey.longKey("camunda.event.time_max");
+
+  // Tenant domain
+  public static final AttributeKey<String> TENANT_ID = AttributeKey.stringKey("camunda.tenant.id");
+
+  // Process domain
   public static final AttributeKey<String> BPMN_PROCESS_ID =
-      AttributeKey.stringKey("camunda.bpmn_process_id");
+      AttributeKey.stringKey("camunda.process.id");
   public static final AttributeKey<Long> PROCESS_VERSION =
-      AttributeKey.longKey("camunda.process_version");
+      AttributeKey.longKey("camunda.process.version");
   public static final AttributeKey<Long> PROCESS_DEFINITION_KEY =
-      AttributeKey.longKey("camunda.process_definition_key");
+      AttributeKey.longKey("camunda.process.definition_key");
   public static final AttributeKey<Long> PROCESS_INSTANCE_KEY =
-      AttributeKey.longKey("camunda.process_instance_key");
+      AttributeKey.longKey("camunda.process.instance_key");
   public static final AttributeKey<Long> ROOT_PROCESS_INSTANCE_KEY =
-      AttributeKey.longKey("camunda.root_process_instance_key");
+      AttributeKey.longKey("camunda.process.root_instance_key");
 
-  // Adhoc subprocess
+  // Element domain
   public static final AttributeKey<String> ELEMENT_ID =
-      AttributeKey.stringKey("camunda.element_id");
+      AttributeKey.stringKey("camunda.element.id");
+
+  // Metric domain
+  public static final String METRIC_PROCESS_INSTANCE_CREATED = "camunda.process_instance.created";
+  public static final String METRIC_EXPORT_WINDOW = "camunda.metric.export_window";
+  public static final AttributeKey<Long> METRIC_SEQUENCE_NUMBER =
+      AttributeKey.longKey("camunda.metric.sequence_number");
 
   // Event names
   public static final String EVENT_PROCESS_INSTANCE_CREATED = "process_instance_created";
   public static final String EVENT_ADHOC_SUBPROCESS_ACTIVATED = "adhoc_subprocess_activated";
   public static final String EVENT_USAGE_METRIC_EXPORTED = "usage_metric_exported";
+  public static final String EVENT_HEARTBEAT = "heartbeat";
+
+  // Heartbeat domain
+  public static final AttributeKey<String> BROKER_VERSION =
+      AttributeKey.stringKey("camunda.heartbeat.broker_version");
+  public static final AttributeKey<String> EXPORTER_VERSION =
+      AttributeKey.stringKey("camunda.heartbeat.exporter_version");
 
   // Usage metrics
   public static final AttributeKey<String> USAGE_METRIC_EVENT_TYPE =

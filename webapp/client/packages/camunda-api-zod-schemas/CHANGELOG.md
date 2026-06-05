@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.0.71
+
+### 🩹 Fixes
+
+- Align `DocumentReference` nullable fields with OpenAPI schema. The following fields are now nullable:
+  - `contentHash`
+  - `metadata.expiresAt`
+  - `metadata.processDefinitionId`
+  - `metadata.processInstanceKey`
+
+### ❤️ Contributors
+
+- Christoph Fricke ([@christoph-fricke](https://github.com/christoph-fricke))
+
+## v0.0.70
+
+### 🚀 Enhancements
+
+- Add typed variable filter schemas for `8.10/process-instance`
+  - `processInstanceVariableValueFilterSchema` a discriminated union of single-key operator objects (`$eq` / `$neq` / `$like` / `$in` / `$notIn` / `$exists`) plus the shorthand bare-string form; mirrors
+     backend schema
+  - `processInstanceVariableFilterSchema` now uses the tighter value schema and is exported top-level
+  - `ProcessInstanceVariableFilter` and `ProcessInstanceVariableValueFilter` types exported
+  - Tightens variable filter validation: rejects multi-operator combinations (e.g. `{$eq: "x", $neq: "y"}`), unknown keys, and operator-shape mismatches
+
+### ❤️ Contributors
+
+- Yuliia Saienko ([@juliasaienko](https://github.com/juliasaienko))
+
+
+## v0.0.69
+
+### 🚀 Enhancements
+
+- Add Element Instance Inspection schemas and endpoint for 8.10 ([#52038](https://github.com/camunda/camunda/issues/52038))
+  - `elementInstanceInspectionSchema` with `waitStateType`, `details`, and related fields
+  - `queryElementInstanceInspectionFilterSchema` for search filtering
+  - `POST /v2/element-instances/wait-states/search` endpoint
+
+### ❤️ Contributors
+
+- Luca Arienti ([@arienzIT](https://github.com/arienzIT))
+
+## v0.0.68
+
+### 🚀 Enhancements
+
+- Add `priority` field to job schemas
+
+### ❤️ Contributors
+
+- Yuliia Saienko ([@juliasaienko](https://github.com/juliasaienko))
+
 ## v0.0.67
 
 ### 🚀 Enhancements

@@ -14,6 +14,21 @@ import {
 import type {PlaywrightAPIResponse} from 'assert-json-body';
 
 export const RESPONSE_INDEX = {
+  '/agent-instances': {
+    POST: {
+      '200': 1,
+    },
+  },
+  '/agent-instances/{agentInstanceKey}': {
+    GET: {
+      '200': 1,
+    },
+  },
+  '/agent-instances/search': {
+    POST: {
+      '200': 1,
+    },
+  },
   '/audit-logs/search': {
     POST: {
       '200': 1,
@@ -161,6 +176,11 @@ export const RESPONSE_INDEX = {
       '201': 1,
     },
   },
+  '/element-instances/wait-states/search': {
+    POST: {
+      '200': 1,
+    },
+  },
   '/element-instances/search': {
     POST: {
       '200': 1,
@@ -178,6 +198,11 @@ export const RESPONSE_INDEX = {
   },
   '/expression/evaluation': {
     POST: {
+      '200': 1,
+    },
+  },
+  '/forms/{formKey}': {
+    GET: {
       '200': 1,
     },
   },
@@ -440,6 +465,11 @@ export const RESPONSE_INDEX = {
       '200': 1,
     },
   },
+  '/resources/{resourceKey}/content': {
+    GET: {
+      '200': 1,
+    },
+  },
   '/resources/{resourceKey}/deletion': {
     POST: {
       '200': 1,
@@ -643,6 +673,7 @@ export function validateResponseShape<
     configPath?: string;
     throw?: boolean;
     record?: boolean | {label?: string};
+    truncateValidationErrors?: boolean;
   },
 ) {
   // Cast to base signature (method/status widened to string) for internal call.
@@ -670,6 +701,7 @@ export function validateResponse<
     configPath?: string;
     throw?: boolean;
     record?: boolean | {label?: string};
+    truncateValidationErrors?: boolean;
   },
 ) {
   return _baseValidateResponse(spec, response, options);

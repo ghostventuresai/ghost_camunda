@@ -1,22 +1,19 @@
 # Elasticsearch values for Camunda Platform Chart.
 # https://github.com/camunda/camunda-platform-helm
 #
-# This file is used to override the default values of the chart.
-# The values are optimized for running the load tests with a Camunda cluster on GKE.
+# This configures Elasticsearch when it's used for Optimize AND as the Camunda secondary storage.
 #
-# This is a YAML-formatted file.
-# Per default we run with the Orchestration Cluster, Optimize, Connectors, Elasticsearch as secondary
-# storage and Identity Keycloak as identity provider with OIDC authentication, but you can easily
-# switch to other configurations by changing the values in this file or by overriding them via the
-# command line when installing the chart.
+# If you want to configure Elasticsearch only for Optimize and use another
+# secondary storage option for Camunda, see
+# the "camunda-platform-values-optimize-elasticsearch.yaml" file.
+# If you make changes to this file or the
+# "camunda-platform-values-optimize-elasticsearch.yaml" file, make sure to keep
+# the other file in sync (minus the secondary storage-only options).
 
 ########################################################################################
 ################################################### Global cluster configuration
 ########################################################################################
 global:
-  # Enabling Elasticsearch as secondary storage.
-  # The chart's default is disabled, so we enable it explicitly here.
-  # This file is only loaded when secondaryStorage=elasticsearch.
   elasticsearch:
     enabled: true
     url:
@@ -35,7 +32,7 @@ orchestration:
   data:
     secondaryStorage:
       type: elasticsearch
-  
+
 ########################################################################################
 ################################################### Elasticsearch cluster configuration
 ########################################################################################

@@ -10,11 +10,11 @@ usage() {
 Usage: newLoadTest.sh <namespace> [secondaryStorage] [ttl_days] [enable_optimize] [enable_single_zone]
 
 Arguments:
-  namespace          Base namespace name. Will be prefixed with "c8-" if missing.
-  secondaryStorage   Optional. One of: elasticsearch, opensearch, postgresql, mysql, mariadb, mssql, oracle, none. Default: elasticsearch.
-  ttl_days           Optional. Positive integer for namespace TTL in days. Default: 1.
-  enable_optimize    Optional. true|false to enable Optimize. Default: true.
-  enable_single_zone Optional. true|false to deploy the cluster on a single zone. Default: true
+  namespace                       Base namespace name. Will be prefixed with "c8-" if missing.
+  secondaryStorage                Optional. One of: elasticsearch, opensearch, postgresql, mysql, mariadb, mssql, oracle, none. Default: elasticsearch.
+  ttl_days                        Optional. Positive integer for namespace TTL in days. Default: 1.
+  enable_optimize                 Optional. true|false to enable Optimize. Default: true.
+  enable_single_zone              Optional. true|false to deploy the cluster on a single zone. Default: true.
 
 Options:
   -h, --help         Show this help message.
@@ -141,26 +141,6 @@ else
   exit 1
 fi
 
-# Generate credentials. These are baked into resources/camunda-credentials.yaml
-# and (for the orchestration OIDC secret) into load-test-values.yaml. Any
-# subsequent `make install` reapplies the same manifest, so the secret in the
-# cluster always matches the value the load test starter authenticates with.
-# `head -c 20` closes the pipe early; upstream `tr` then takes SIGPIPE and
-# returns 141 under `set -o pipefail`. Wrap in a subshell so the harmless
-# SIGPIPE doesn't trip `set -e` in the caller.
-gen_password() { ( set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 ); }
-gen_token()    { openssl rand -hex 16; }
-
-IDENTITY_FIRSTUSER_PASSWORD=$(gen_password)
-IDENTITY_KEYCLOAK_ADMIN_PASSWORD=$(gen_password)
-IDENTITY_KEYCLOAK_POSTGRESQL_ADMIN_PASSWORD=$(gen_password)
-IDENTITY_KEYCLOAK_POSTGRESQL_USER_PASSWORD=$(gen_password)
-IDENTITY_POSTGRESQL_ADMIN_PASSWORD=$(gen_password)
-IDENTITY_POSTGRESQL_USER_PASSWORD=$(gen_password)
-CONNECTORS_SECRET=$(gen_password)
-ORCHESTRATION_SECRET=$(gen_password)
-IDENTITY_ADMIN_CLIENT_TOKEN=$(gen_token)
-IDENTITY_OPTIMIZE_CLIENT_TOKEN=$(gen_token)
 
 # Scaffold the namespace folder with only the files this $secondaryStorage uses.
 # A namespace is bound to its storage at create time; to switch storage, create
@@ -182,7 +162,7 @@ cp -v "default/values/camunda-platform-values-${secondaryStorage}.yaml" "$namesp
 
 # Storage-specific copies. databases/ is created only for mssql/oracle.
 case "$secondaryStorage" in
-  elasticsearch)
+  elasticsearch|opensearch)
     cp -v default/values/prometheus-elasticsearch-exporter-values.yaml "$namespace/"
     ;;
   postgresql|mysql|mariadb)
@@ -194,6 +174,13 @@ case "$secondaryStorage" in
     cp -v "default/databases/${secondaryStorage}.yaml"                       "$namespace/databases/"
     ;;
 esac
+
+if [[ "$enable_optimize" == "true" ]]; then
+  # Optimize needs specifically Elasticsearch (independently from the secondary
+  # storage configuration).
+  cp -v default/values/camunda-platform-values-optimize-elasticsearch.yaml "$namespace/"
+  cp -v default/values/prometheus-elasticsearch-exporter-values.yaml "$namespace/"
+fi
 
 cd "$namespace"
 
@@ -229,6 +216,66 @@ if [[ "$enable_single_zone" != "true" ]]; then
   fi
 fi
 
+#############################################################################################
+################################ CREDENTIALS ################################################
+#############################################################################################
+
+function get_existing_secret() {
+  jsonObject=$1
+  key=$2
+  existing_secret=$(echo "$jsonObject" | jq --raw-output --arg key "$key" '.[$key] // empty' | base64 -d)
+  if [ -z "$existing_secret" ]; then
+    echo "ERROR: existing camunda-credentials secret is missing key '$key'."
+    exit 1
+  fi
+  echo "$existing_secret"
+}
+
+# Generate credentials. These are baked into resources/camunda-credentials.yaml
+# and (for the orchestration OIDC secret) into load-test-values.yaml. Any
+# subsequent `make install` reapplies the same manifest, so the secret in the
+# cluster always matches the value the load test starter authenticates with.
+# `head -c 20` closes the pipe early; upstream `tr` then takes SIGPIPE and
+# returns 141 under `set -o pipefail`. Wrap in a subshell so the harmless
+# SIGPIPE doesn't trip `set -e` in the caller.
+function gen_password() { ( set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 ); }
+function gen_token()    { openssl rand -hex 16; }
+
+
+# If the secret already exists in the cluster, preserve all existing values to avoid breaking any live load test.
+# If the secret doesn't exist, generate new random values for all keys.
+# This might happend on CI/GitHub Workflows that update existing load tests but do not persist the credentials across runs.
+if kubectl -n "$namespace" get secret camunda-credentials >/dev/null 2>&1; then
+  echo "Secret 'camunda-credentials' already exists in namespace '$namespace'; preserving existing credentials."
+  jsonObject=$(kubectl -n "$namespace" get secret camunda-credentials -o jsonpath='{.data}')
+
+  IDENTITY_FIRSTUSER_PASSWORD=$(get_existing_secret "$jsonObject" "identity-firstuser-password")
+  IDENTITY_KEYCLOAK_ADMIN_PASSWORD=$(get_existing_secret "$jsonObject" "identity-keycloak-admin-password")
+  IDENTITY_KEYCLOAK_POSTGRESQL_ADMIN_PASSWORD=$(get_existing_secret "$jsonObject" "identity-keycloak-postgresql-admin-password")
+  IDENTITY_KEYCLOAK_POSTGRESQL_USER_PASSWORD=$(get_existing_secret "$jsonObject" "identity-keycloak-postgresql-user-password")
+  IDENTITY_POSTGRESQL_ADMIN_PASSWORD=$(get_existing_secret "$jsonObject" "identity-postgresql-admin-password")
+  IDENTITY_POSTGRESQL_USER_PASSWORD=$(get_existing_secret "$jsonObject" "identity-postgresql-user-password")
+  CONNECTORS_SECRET=$(get_existing_secret "$jsonObject" "connectors-security-authentication-oidc-secret")
+  ORCHESTRATION_SECRET=$(get_existing_secret "$jsonObject" "orchestration-security-authentication-oidc-secret")
+  IDENTITY_OPTIMIZE_LOADTEST_CLIENT_SECRET=$(get_existing_secret "$jsonObject" "identity-optimize-loadtest-client-secret")
+  IDENTITY_ADMIN_CLIENT_TOKEN=$(get_existing_secret "$jsonObject" "identity-admin-client-token")
+  IDENTITY_OPTIMIZE_CLIENT_TOKEN=$(get_existing_secret "$jsonObject" "identity-optimize-client-token")
+
+else
+  echo "Generating new credentials for secret 'camunda-credentials'."
+  IDENTITY_FIRSTUSER_PASSWORD=$(gen_password)
+  IDENTITY_KEYCLOAK_ADMIN_PASSWORD=$(gen_password)
+  IDENTITY_KEYCLOAK_POSTGRESQL_ADMIN_PASSWORD=$(gen_password)
+  IDENTITY_KEYCLOAK_POSTGRESQL_USER_PASSWORD=$(gen_password)
+  IDENTITY_POSTGRESQL_ADMIN_PASSWORD=$(gen_password)
+  IDENTITY_POSTGRESQL_USER_PASSWORD=$(gen_password)
+  CONNECTORS_SECRET=$(gen_password)
+  ORCHESTRATION_SECRET=$(gen_password)
+  IDENTITY_OPTIMIZE_LOADTEST_CLIENT_SECRET=$(gen_password)
+  IDENTITY_ADMIN_CLIENT_TOKEN=$(gen_token)
+  IDENTITY_OPTIMIZE_CLIENT_TOKEN=$(gen_token)
+fi
+
 # Bake the orchestration OIDC secret into the load-test starter values.
 sed_inplace "s|__SECRET__|$ORCHESTRATION_SECRET|" load-test-values.yaml
 
@@ -243,6 +290,7 @@ sed_inplace "s|__ORCHESTRATION_SECRET__|$ORCHESTRATION_SECRET|"                 
 sed_inplace "s|__CONNECTORS_SECRET__|$CONNECTORS_SECRET|"                                                     resources/camunda-credentials.yaml
 sed_inplace "s|__IDENTITY_ADMIN_CLIENT_TOKEN__|$IDENTITY_ADMIN_CLIENT_TOKEN|"                                 resources/camunda-credentials.yaml
 sed_inplace "s|__IDENTITY_OPTIMIZE_CLIENT_TOKEN__|$IDENTITY_OPTIMIZE_CLIENT_TOKEN|"                           resources/camunda-credentials.yaml
+sed_inplace "s|__IDENTITY_OPTIMIZE_LOADTEST_CLIENT_SECRET__|$IDENTITY_OPTIMIZE_LOADTEST_CLIENT_SECRET|"       resources/camunda-credentials.yaml
 
 # Add/update helm repositories
 helm repo add camunda https://helm.camunda.io/ --force-update
@@ -250,8 +298,12 @@ helm repo add camunda-load-tests https://camunda.github.io/camunda-load-tests-he
 helm repo add opensearch https://opensearch-project.github.io/helm-charts/ --force-update
 helm repo update
 
-# Clone Platform Helm so we can run the latest chart
-git clone --depth 1 --branch main --single-branch https://github.com/camunda/camunda-platform-helm.git
+# Clone Camunda Platform Helm so we can run the latest chart
+# TODO: 347642d30179479f8ab8a2f00b2d979be05f5a8c is the latest commit before the removal of the
+# embedded Bitnami Helm Chart.
+# We should remove the checkout of this specific revision once we have a solution to replace these
+# removed dependencies.
+git clone --depth 1 --revision 347642d30179479f8ab8a2f00b2d979be05f5a8c --single-branch https://github.com/camunda/camunda-platform-helm.git
 
 # Make deps
 helm dependency build "camunda-platform-helm/charts/$helm_chart"

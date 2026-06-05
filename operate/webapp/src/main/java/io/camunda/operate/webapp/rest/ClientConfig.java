@@ -12,9 +12,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.camunda.operate.EnvironmentService;
 import io.camunda.operate.OperateProfileService;
 import io.camunda.operate.property.OperateProperties;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.spring.CamundaSecurityLibraryProperties;
 import jakarta.servlet.ServletContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -33,10 +34,15 @@ public class ClientConfig {
   public boolean resourcePermissionsEnabled;
   public boolean multiTenancyEnabled;
   public String databaseType;
+  public boolean waitStatesEnabled;
   @Autowired private OperateProfileService profileService;
   @Autowired private EnvironmentService environmentService;
   @Autowired private OperateProperties operateProperties;
-  @Autowired private SecurityConfiguration securityConfiguration;
+  @Autowired private CamundaSecurityLibraryProperties cslProperties;
+
+  @Value("${camunda.data.wait-states.enabled:true}")
+  private boolean waitStatesEnabledProperty;
+
   @Autowired private ServletContext context;
 
   public String asJson() {
@@ -47,12 +53,13 @@ public class ClientConfig {
     mixpanelToken = operateProperties.getCloud().getMixpanelToken();
     contextPath = context.getContextPath();
     baseName = context.getContextPath() + "/operate";
-    canLogout = securityConfiguration.getAuthentication().getOidc().getOrganizationId() == null;
+    canLogout = cslProperties.getAuthentication().getOidc().getOrganizationId() == null;
     isLoginDelegated = profileService.isLoginDelegated();
     tasklistUrl = operateProperties.getTasklistUrl();
-    resourcePermissionsEnabled = securityConfiguration.getAuthorizations().isEnabled();
-    multiTenancyEnabled = securityConfiguration.getMultiTenancy().isChecksEnabled();
+    resourcePermissionsEnabled = cslProperties.getAuthorizations().isEnabled();
+    multiTenancyEnabled = cslProperties.getMultiTenancy().isChecksEnabled();
     databaseType = environmentService.getDatabaseType();
+    waitStatesEnabled = waitStatesEnabledProperty;
     try {
       return String.format(
           "window.clientConfig = %s;", new ObjectMapper().writeValueAsString(this));

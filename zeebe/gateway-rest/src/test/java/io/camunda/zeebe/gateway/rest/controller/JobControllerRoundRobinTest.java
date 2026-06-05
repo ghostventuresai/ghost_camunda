@@ -17,9 +17,10 @@ import io.camunda.gateway.protocol.model.JobActivationResult;
 import io.camunda.security.api.context.CamundaAuthenticationProvider;
 import io.camunda.security.api.model.config.MultiTenancyConfiguration;
 import io.camunda.security.auth.BrokerRequestAuthorizationConverter;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.configuration.EngineSecurityConfigurations;
 import io.camunda.service.ApiServicesExecutorProvider;
 import io.camunda.service.JobServices;
+import io.camunda.service.registry.ServiceRegistry;
 import io.camunda.service.security.SecurityContextProvider;
 import io.camunda.zeebe.broker.client.api.BrokerClient;
 import io.camunda.zeebe.broker.client.api.dto.BrokerRejection;
@@ -61,15 +62,18 @@ public class JobControllerRoundRobinTest extends RestControllerTest {
 
   @Autowired ActivateJobsHandler<JobActivationResult> activateJobsHandler;
   @Autowired StubbedBrokerClient stubbedBrokerClient;
+  @Autowired JobServices<JobActivationResult> jobServices;
   @MockitoSpyBean ResettableJobActivationRequestResponseObserver responseObserver;
   @MockitoBean MultiTenancyConfiguration multiTenancyCfg;
   @MockitoBean CamundaAuthenticationProvider authenticationProvider;
   @MockitoBean GatewayRestConfiguration gatewayRestConfiguration;
+  @MockitoBean ServiceRegistry serviceRegistry;
 
   @BeforeEach
   void setup() {
     when(authenticationProvider.getCamundaAuthentication())
         .thenReturn(AUTHENTICATION_WITH_DEFAULT_TENANT);
+    Mockito.doReturn(jobServices).when(serviceRegistry).jobServices(any());
     responseObserver.reset();
   }
 
@@ -129,7 +133,8 @@ public class JobControllerRoundRobinTest extends RestControllerTest {
               "kind": "BPMN_ELEMENT",
               "listenerEventType": "UNSPECIFIED",
               "rootProcessInstanceKey": null,
-              "userTask": null
+              "userTask": null,
+              "priority": 80
             },
             {
               "jobKey": "%d",
@@ -156,7 +161,8 @@ public class JobControllerRoundRobinTest extends RestControllerTest {
               "kind": "BPMN_ELEMENT",
               "listenerEventType": "UNSPECIFIED",
               "rootProcessInstanceKey": null,
-              "userTask": null
+              "userTask": null,
+              "priority": 80
             }
           ]
         }"""
@@ -431,7 +437,8 @@ public class JobControllerRoundRobinTest extends RestControllerTest {
           activateJobsHandler,
           null,
           new ApiServicesExecutorProvider(1, 1, 1, 1),
-          new BrokerRequestAuthorizationConverter(new SecurityConfiguration()));
+          new BrokerRequestAuthorizationConverter(
+              EngineSecurityConfigurations.unauthenticatedAndUnauthorized()));
     }
   }
 }

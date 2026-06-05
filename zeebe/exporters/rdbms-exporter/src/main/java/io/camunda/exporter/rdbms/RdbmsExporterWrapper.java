@@ -7,7 +7,8 @@
  */
 package io.camunda.exporter.rdbms;
 
-import io.camunda.db.rdbms.RdbmsSchemaManager;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.camunda.db.rdbms.RdbmsSchemaManagerRegistry;
 import io.camunda.db.rdbms.RdbmsService;
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
 import io.camunda.db.rdbms.read.replication.ReplicationLogStatusProvider;
@@ -59,6 +60,8 @@ import io.camunda.exporter.rdbms.handlers.batchoperation.ProcessInstanceCancella
 import io.camunda.exporter.rdbms.handlers.batchoperation.ProcessInstanceHistoryDeletionBatchOperationExportHandler;
 import io.camunda.exporter.rdbms.handlers.batchoperation.ProcessInstanceMigrationBatchOperationExportHandler;
 import io.camunda.exporter.rdbms.handlers.batchoperation.ProcessInstanceModificationBatchOperationExportHandler;
+import io.camunda.exporter.rdbms.handlers.waitstate.WaitStateAddHandler;
+import io.camunda.exporter.rdbms.handlers.waitstate.WaitStateRemoveHandler;
 import io.camunda.exporter.rdbms.replication.LsnReplicationControllerFactory;
 import io.camunda.exporter.rdbms.replication.ReplicationControllerFactory;
 import io.camunda.search.entities.BatchOperationType;
@@ -67,6 +70,7 @@ import io.camunda.zeebe.exporter.api.context.Context;
 import io.camunda.zeebe.exporter.api.context.Controller;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.AuditLogTransformer;
 import io.camunda.zeebe.exporter.common.auditlog.transformers.AuditLogTransformerRegistry;
+import io.camunda.zeebe.exporter.common.waitstate.transformers.WaitStateTransformerRegistry;
 import io.camunda.zeebe.protocol.record.Record;
 import io.camunda.zeebe.protocol.record.ValueType;
 import io.camunda.zeebe.util.VisibleForTesting;
@@ -80,7 +84,7 @@ public class RdbmsExporterWrapper implements Exporter {
   public static final long PROCESS_DEFINITION_PARTITION = 1L;
 
   private final RdbmsService rdbmsService;
-  private final RdbmsSchemaManager rdbmsSchemaManager;
+  private final RdbmsSchemaManagerRegistry rdbmsSchemaManagerRegistry;
   private final VendorDatabaseProperties vendorDatabaseProperties;
 
   private RdbmsExporter exporter;
@@ -88,10 +92,10 @@ public class RdbmsExporterWrapper implements Exporter {
 
   public RdbmsExporterWrapper(
       final RdbmsService rdbmsService,
-      final RdbmsSchemaManager rdbmsSchemaManager,
+      final RdbmsSchemaManagerRegistry rdbmsSchemaManagerRegistry,
       final VendorDatabaseProperties vendorDatabaseProperties) {
     this.rdbmsService = rdbmsService;
-    this.rdbmsSchemaManager = rdbmsSchemaManager;
+    this.rdbmsSchemaManagerRegistry = rdbmsSchemaManagerRegistry;
     this.vendorDatabaseProperties = vendorDatabaseProperties;
   }
 
@@ -151,7 +155,7 @@ public class RdbmsExporterWrapper implements Exporter {
     createHandlers(partitionId, rdbmsWriters, builder, config, historyCleanupService);
     createBatchOperationHandlers(rdbmsWriters, builder, historyCleanupService);
 
-    exporter = builder.rdbmsSchemaManager(rdbmsSchemaManager).build();
+    exporter = builder.rdbmsSchemaManagerRegistry(rdbmsSchemaManagerRegistry).build();
   }
 
   @Override
@@ -299,6 +303,10 @@ public class RdbmsExporterWrapper implements Exporter {
     if (config.getAuditLog().isEnabled()) {
       registerAuditLogHandlers(rdbmsWriters, builder, config, partitionId);
     }
+
+    if (config.getWaitState().isEnabled()) {
+      registerWaitStateHandlers(rdbmsWriters, builder);
+    }
   }
 
   private void createBatchOperationHandlers(
@@ -374,5 +382,21 @@ public class RdbmsExporterWrapper implements Exporter {
                     vendorDatabaseProperties,
                     transformer,
                     config.getAuditLog())));
+  }
+
+  private void registerWaitStateHandlers(final RdbmsWriters rdbmsWriters, final Builder builder) {
+    final var waitStateWriter = rdbmsWriters.getWaitStateWriter();
+    final var objectMapper = new ObjectMapper();
+
+    WaitStateTransformerRegistry.createAllTransformers()
+        .forEach(
+            transformer -> {
+              builder.withHandler(
+                  transformer.config().valueType(),
+                  new WaitStateAddHandler<>(waitStateWriter, transformer, objectMapper));
+              builder.withHandler(
+                  transformer.config().valueType(),
+                  new WaitStateRemoveHandler<>(waitStateWriter, transformer));
+            });
   }
 }

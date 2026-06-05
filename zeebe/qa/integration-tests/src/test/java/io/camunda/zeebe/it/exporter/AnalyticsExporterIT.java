@@ -60,6 +60,9 @@ final class AnalyticsExporterIT {
                           logs:
                             receivers: [otlp]
                             exporters: [debug]
+                          metrics:
+                            receivers: [otlp]
+                            exporters: [debug]
                       """),
               "/etc/otelcol-contrib/config.yaml")
           .withLogConsumer(frame -> COLLECTOR_LOGS.add(frame.getUtf8String()))
@@ -69,13 +72,13 @@ final class AnalyticsExporterIT {
   private final TestStandaloneBroker broker =
       new TestStandaloneBroker()
           .withUnauthenticatedAccess()
-          .withProperty("zeebe.broker.cluster.clusterId", "e2e-test-cluster");
+          .withProperty("camunda.cluster.cluster-id", "e2e-test-cluster")
+          .withProperty("camunda.license.key", "test-license-key-for-analytics-it");
 
   @AutoClose private CamundaClient client;
 
   @Test
   void shouldExportProcessInstanceCreatedToOtelCollector() {
-    System.setProperty("CAMUNDA_LICENSE_KEY", "test-license-key-for-analytics-it");
     COLLECTOR_LOGS.clear();
 
     // given — broker with analytics exporter pointing at the collector
@@ -115,8 +118,7 @@ final class AnalyticsExporterIT {
 
               // bpmn process id matches the deployed process
               assertThat(COLLECTOR_LOGS)
-                  .anyMatch(
-                      line -> line.contains("camunda.bpmn_process_id: Str(" + PROCESS_ID + ")"));
+                  .anyMatch(line -> line.contains("camunda.process.id: Str(" + PROCESS_ID + ")"));
 
               // resource attributes
               assertThat(COLLECTOR_LOGS)
@@ -125,6 +127,16 @@ final class AnalyticsExporterIT {
                   .anyMatch(line -> line.contains("camunda.cluster.id: Str(e2e-test-cluster)"));
               assertThat(COLLECTOR_LOGS)
                   .anyMatch(line -> line.contains("camunda.partition.id: Int(1)"));
+
+              // pre-aggregated metric counter
+              assertThat(COLLECTOR_LOGS)
+                  .anyMatch(line -> line.contains("Name: camunda.process_instance.created"));
+
+              // companion gauge with export window metadata
+              assertThat(COLLECTOR_LOGS)
+                  .anyMatch(line -> line.contains("Name: camunda.metric.export_window"));
+              assertThat(COLLECTOR_LOGS)
+                  .anyMatch(line -> line.contains("camunda.metric.sequence_number: Int("));
             });
   }
 }

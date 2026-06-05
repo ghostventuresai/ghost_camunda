@@ -594,6 +594,10 @@ If the CI change matches one of the following:
   * fixes incorrect information that would mislead AI agents or developers working on stable versions
   * adds new knowledge about practices, tools, or procedures that apply to stable branch development
   * corrects build, test, or development instructions that affect stable branch workflows
+* is a new CI job for new product feature or test cases: backport **only if** the product feature is backported
+* is a new CI feature: backport **only if** required in the ticket
+* is related to an `on: schedule` GHA workflow: **no need** to backport, only works on `main`
+* is related to [Preview Environments](#preview-environments): **no need** to backport, only supported on `main`
 
 ### Documentation-specific backporting (monorepo-docs/* folders)
 
@@ -610,10 +614,6 @@ When touching `monorepo-docs/*` folders, use these guidelines:
 - Style/formatting improvements
 
 **Rationale:** Documentation in stable branches serves as AI context for developers working on that specific version. Only backport changes that fix critical errors or security issues, while avoiding feature additions that don't exist in that release.
-* is a new CI job for new product feature or test cases: backport **only if** the product feature is backported
-* is a new CI feature: backport **only if** required in the ticket
-* is related to an `on: schedule` GHA workflow: **no need** to backport, only works on `main`
-* is related to [Preview Environments](#preview-environments): **no need** to backport, only supported on `main`
 
 ## Slack Notifications
 
@@ -683,9 +683,12 @@ GitHub Action workflows with Maven testing Java code should use the [flaky-test-
 
 Please use the [CI stress testing functionality](#stress-testing) to avoid introducing new flaky tests.
 
+The [**Flaky Test Gate**](./flaky-test-gate.md) blocks PRs that introduce new flaky tests not already known on `main`/`stable/*`. Once a test is flagged on a PR the alert is **sticky** — it remains until either the method body is modified and 3 subsequent CI runs observe the test clean in the affected job, or the `ci:flaky-test-bypass` label is applied. A re-run that happens to pass does not silence the alert. See the [Flaky Test Gate reference](./flaky-test-gate.md) for the full rules, comment templates, and operational concerns.
+
 Related resources:
 
 * [Flaky tests dashboard (internal)](https://dashboard.int.camunda.com/d/ae2j69npxh3b4f/flaky-tests-camunda-camunda-monorepo)
+* [Flaky Test Gate reference](./flaky-test-gate.md)
 
 ### flaky-test-extractor-maven-plugin
 

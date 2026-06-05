@@ -13,7 +13,7 @@ import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.camunda.db.rdbms.LiquibaseSchemaManager;
+import io.camunda.db.rdbms.RdbmsSchemaManagerRegistry;
 import io.camunda.db.rdbms.RdbmsService;
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
 import io.camunda.db.rdbms.sql.ExporterPositionMapper;
@@ -151,7 +151,7 @@ class RdbmsExporterIT {
               setProperty("disableFkBeforeTruncate", "true");
             }
           });
-  @Autowired private LiquibaseSchemaManager liquibaseSchemaManager;
+  @Autowired private RdbmsSchemaManagerRegistry rdbmsSchemaManagerRegistry;
   @Autowired private RdbmsService rdbmsService;
   @Autowired private ExporterPositionMapper exporterPositionMapper;
   private RdbmsExporterWrapper exporter;
@@ -159,13 +159,15 @@ class RdbmsExporterIT {
   @BeforeEach
   void setUp() {
     exporter =
-        new RdbmsExporterWrapper(rdbmsService, liquibaseSchemaManager, vendorDatabaseProperties);
+        new RdbmsExporterWrapper(
+            rdbmsService, rdbmsSchemaManagerRegistry, vendorDatabaseProperties);
     exporter.configure(
         new ExporterContext(
             null,
             new ExporterConfiguration("foo", Map.of("queueSize", 0)),
             1,
             "",
+            null,
             Mockito.mock(MeterRegistry.class, Mockito.RETURNS_DEEP_STUBS),
             null));
     exporter.open(controller);
@@ -517,7 +519,7 @@ class RdbmsExporterIT {
     exporter.export(userRecord);
 
     // then
-    final var user = rdbmsService.getUserReader().findOne(userRecord.getKey());
+    final var user = rdbmsService.getUserReader().findOneByUsername(userRecordValue.getUsername());
     assertThat(user).isNotEmpty();
     assertThat(user.get().userKey()).isEqualTo(userRecordValue.getUserKey());
     assertThat(user.get().username()).isEqualTo(userRecordValue.getUsername());
@@ -533,7 +535,8 @@ class RdbmsExporterIT {
     exporter.export(updateUserRecord);
 
     // then
-    final var updatedUser = rdbmsService.getUserReader().findOne(userRecord.getKey());
+    final var updatedUser =
+        rdbmsService.getUserReader().findOneByUsername(updateUserRecordValue.getUsername());
     assertThat(updatedUser).isNotEmpty();
     assertThat(updatedUser.get().userKey()).isEqualTo(updateUserRecordValue.getUserKey());
     assertThat(updatedUser.get().username()).isEqualTo(updateUserRecordValue.getUsername());
@@ -545,7 +548,8 @@ class RdbmsExporterIT {
     exporter.export(FIXTURES.getUserRecord(42L, "test", UserIntent.DELETED));
 
     // then
-    final var deletedUser = rdbmsService.getUserReader().findOne(userRecord.getKey());
+    final var deletedUser =
+        rdbmsService.getUserReader().findOneByUsername(userRecordValue.getUsername());
     assertThat(deletedUser).isEmpty();
   }
 
@@ -1477,13 +1481,15 @@ class RdbmsExporterIT {
     // Use partitionId=2 to avoid interfering with other tests that use partitionId=1
     final var intervalController = new ExporterTestController();
     final var intervalExporter =
-        new RdbmsExporterWrapper(rdbmsService, liquibaseSchemaManager, vendorDatabaseProperties);
+        new RdbmsExporterWrapper(
+            rdbmsService, rdbmsSchemaManagerRegistry, vendorDatabaseProperties);
     intervalExporter.configure(
         new ExporterContext(
             null,
             new ExporterConfiguration("interval-flush-test", Map.of("queueSize", 100)),
             2,
             "",
+            null,
             Mockito.mock(MeterRegistry.class, Mockito.RETURNS_DEEP_STUBS),
             null));
     intervalExporter.open(intervalController);

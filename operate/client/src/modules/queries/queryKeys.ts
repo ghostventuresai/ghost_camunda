@@ -20,6 +20,7 @@ import type {
   QueryBatchOperationsRequestBody,
   QueryDecisionInstancesRequestBody,
   QueryElementInstanceIncidentsRequestBody,
+  QueryElementInstanceInspectionRequestBody,
   QueryElementInstancesRequestBody,
   QueryJobsRequestBody,
   QueryMessageSubscriptionsRequestBody,
@@ -34,10 +35,10 @@ const queryKeys = {
     get: (agentInstanceKey: string) => ['agentInstance', agentInstanceKey],
   },
   agentInstances: {
-    search: (payload?: QueryAgentInstancesRequestBody) => [
-      'agentInstancesSearch',
-      payload,
-    ],
+    search: (
+      payload?: QueryAgentInstancesRequestBody,
+      options?: {loadAllItems?: boolean},
+    ) => ['agentInstancesSearch', payload, options],
   },
   variables: {
     search: () => ['searchVariables'],
@@ -256,6 +257,12 @@ const queryKeys = {
   messageSubscriptions: {
     search: (payload: QueryMessageSubscriptionsRequestBody) => [
       'messageSubscriptionsSearch',
+      payload,
+    ],
+  },
+  elementInstanceInspection: {
+    search: (payload: QueryElementInstanceInspectionRequestBody) => [
+      'elementInstanceInspectionSearch',
       payload,
     ],
   },

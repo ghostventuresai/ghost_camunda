@@ -6,6 +6,6 @@
  * except in compliance with the Camunda License 1.0.
  */
 
-const IS_AI_AGENT_ENABLED = false;
+const IS_VARIABLE_FILTER_V2_ENABLED = false;
 
-export {IS_AI_AGENT_ENABLED};
+export {IS_VARIABLE_FILTER_V2_ENABLED};

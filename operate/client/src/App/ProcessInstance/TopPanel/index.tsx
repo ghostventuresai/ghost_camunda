@@ -21,6 +21,9 @@ import {
   COMPLETED_BADGE,
   COMPLETED_END_EVENT_BADGE,
   SUBPROCESS_WITH_INCIDENTS,
+  WAITING_BADGE,
+  AGENT_STATUS_TAG,
+  AGENT_SHINE,
 } from 'modules/bpmn-js/badgePositions';
 import {DiagramShell} from 'modules/components/DiagramShell';
 import {computed} from 'mobx';
@@ -29,7 +32,11 @@ import {Diagram} from 'modules/components/Diagram';
 import {ModificationBadgeOverlay} from './ModificationBadgeOverlay';
 import {ModificationInfoBanner} from './ModificationInfoBanner';
 import {ModificationDropdown} from './ModificationDropdown';
+import {AgentStatusOverlay} from './AgentStatusOverlay';
+import {AgentShineOverlay} from './AgentShineOverlay';
 import {StateOverlay} from 'modules/components/StateOverlay';
+import {WaitingStateOverlay} from 'modules/components/WaitingStateOverlay';
+import {useProcessInstanceAgentInstances} from 'modules/queries/agentInstances/useProcessInstanceAgentInstances';
 import {executionCountToggleStore} from 'modules/stores/executionCountToggle';
 import {useElementStatistics} from 'modules/queries/elementInstancesStatistics/useElementStatistics';
 import {useSelectableElements} from 'modules/queries/elementInstancesStatistics/useSelectableElements';
@@ -51,8 +58,15 @@ import {useProcessDefinitionKeyContext} from 'App/Processes/ListView/processDefi
 import {isCompensationAssociation} from 'modules/bpmn-js/utils/isCompensationAssociation';
 import {useProcessSequenceFlows} from 'modules/queries/sequenceFlows/useProcessSequenceFlows';
 import {useProcessInstance} from 'modules/queries/processInstance/useProcessInstance';
+import {useElementInstanceInspection} from 'modules/queries/elementInstanceInspection/useElementInstanceInspection';
 import {getSubprocessOverlayFromIncidentElements} from 'modules/utils/elements';
-import type {ElementState} from 'modules/bpmn-js/overlayTypes';
+import {getWaitStateLabel} from 'modules/utils/waitStates';
+import type {
+  AgentShinePayload,
+  AgentStatusPayload,
+  ElementState,
+  OverlayData,
+} from 'modules/bpmn-js/overlayTypes';
 import {HTTP_STATUS_FORBIDDEN} from 'modules/constants/statusCode';
 import {isRequestError} from 'modules/request';
 import {useProcessInstanceElementSelection} from 'modules/hooks/useProcessInstanceElementSelection';
@@ -61,6 +75,9 @@ import {getAncestorScopeType} from 'modules/utils/processInstanceDetailsDiagram'
 
 const OVERLAY_TYPE_STATE = 'elementState';
 const OVERLAY_TYPE_MODIFICATIONS_BADGE = 'modificationsBadge';
+const OVERLAY_TYPE_WAITING_STATE = 'waitingState';
+const OVERLAY_TYPE_AGENT_STATUS = 'agentStatus';
+const OVERLAY_TYPE_AGENT_SHINE = 'agentShine';
 
 const overlayPositions = {
   active: ACTIVE_BADGE,
@@ -104,6 +121,11 @@ const TopPanel: React.FC = observer(() => {
       sourceElementIdForMoveOperation || undefined,
     );
   const {data: processInstance} = useProcessInstance();
+  const {data: inspectionData} = useElementInstanceInspection({
+    processInstanceKey: processInstanceId,
+    enabled: processInstance?.state === 'ACTIVE',
+  });
+  const {data: agentInstancesData} = useProcessInstanceAgentInstances();
   const modificationsByElement = useModificationsByElement();
   const affectedTokenCount = sourceElementInstanceKeyForMoveOperation
     ? 1
@@ -168,6 +190,78 @@ const TopPanel: React.FC = observer(() => {
       : notCompletedElementStateOverlays;
   }, [statistics, businessObjects, isExecutionCountVisible]);
 
+  const waitingStateOverlays = useMemo(() => {
+    if (!inspectionData?.items?.length) {
+      return [];
+    }
+
+    // Group wait states by elementId (show only 1 label per element)
+    const waitStatesByElement = new Map<string, typeof inspectionData.items>();
+    for (const item of inspectionData.items) {
+      const existing = waitStatesByElement.get(item.elementId) ?? [];
+      existing.push(item);
+      waitStatesByElement.set(item.elementId, existing);
+    }
+
+    const overlays: Array<{
+      elementId: string;
+      type: string;
+      position: typeof WAITING_BADGE;
+      payload: {label: string};
+    }> = [];
+
+    for (const [elementId, waitStates] of waitStatesByElement) {
+      const label = getWaitStateLabel(waitStates);
+      if (label) {
+        overlays.push({
+          elementId,
+          type: OVERLAY_TYPE_WAITING_STATE,
+          position: WAITING_BADGE,
+          payload: {label},
+        });
+      }
+    }
+
+    return overlays;
+  }, [inspectionData]);
+
+  const agentOverlays = useMemo(() => {
+    if (!agentInstancesData?.items?.length) {
+      return [];
+    }
+
+    const mappedElementIds = new Set<string>();
+
+    return agentInstancesData.items.flatMap<OverlayData>((agentInstance) => {
+      // We expect only one active agent instance per element. But there *can* be multiple.
+      // For now, only add an overlay to an element for first matching agent instance.
+      if (mappedElementIds.has(agentInstance.elementId)) {
+        return [];
+      }
+
+      mappedElementIds.add(agentInstance.elementId);
+      return [
+        {
+          type: OVERLAY_TYPE_AGENT_STATUS,
+          elementId: agentInstance.elementId,
+          position: AGENT_STATUS_TAG,
+          payload: {
+            status: agentInstance.status,
+            agentInstanceKey: agentInstance.agentInstanceKey,
+          } satisfies AgentStatusPayload,
+        },
+        {
+          type: OVERLAY_TYPE_AGENT_SHINE,
+          elementId: agentInstance.elementId,
+          position: AGENT_SHINE,
+          payload: {
+            agentInstanceKey: agentInstance.agentInstanceKey,
+          } satisfies AgentShinePayload,
+        },
+      ];
+    });
+  }, [agentInstancesData]);
+
   const selectedElementIds = useMemo(() => {
     return selectedAnchorElementId
       ? [selectedAnchorElementId]
@@ -228,6 +322,15 @@ const TopPanel: React.FC = observer(() => {
   );
   const modificationBadgeOverlays = diagramOverlaysStore.state.overlays.filter(
     ({type}) => type === OVERLAY_TYPE_MODIFICATIONS_BADGE,
+  );
+  const waitingOverlays = diagramOverlaysStore.state.overlays.filter(
+    ({type}) => type === OVERLAY_TYPE_WAITING_STATE,
+  );
+  const agentStatusOverlays = diagramOverlaysStore.state.overlays.filter(
+    ({type}) => type === OVERLAY_TYPE_AGENT_STATUS,
+  );
+  const agentShineOverlays = diagramOverlaysStore.state.overlays.filter(
+    ({type}) => type === OVERLAY_TYPE_AGENT_SHINE,
   );
 
   const modifiableElements = useModifiableElements();
@@ -376,7 +479,11 @@ const TopPanel: React.FC = observer(() => {
                         ...(elementStateOverlays ?? []),
                         ...modificationBadgesPerElement.get(),
                       ]
-                    : elementStateOverlays
+                    : [
+                        ...(elementStateOverlays ?? []),
+                        ...agentOverlays,
+                        ...waitingStateOverlays,
+                      ]
                 }
                 selectedElementOverlay={
                   isModificationModeEnabled && <ModificationDropdown />
@@ -434,6 +541,37 @@ const TopPanel: React.FC = observer(() => {
                       container={overlay.container}
                       newTokenCount={payload.newTokenCount}
                       cancelledTokenCount={payload.cancelledTokenCount}
+                    />
+                  );
+                })}
+                {waitingOverlays?.map((overlay) => {
+                  const payload = overlay.payload as {label: string};
+
+                  return (
+                    <WaitingStateOverlay
+                      key={`waiting-${overlay.elementId}`}
+                      container={overlay.container}
+                      label={payload.label}
+                    />
+                  );
+                })}
+                {agentStatusOverlays.map((overlay) => {
+                  const payload = overlay.payload as AgentStatusPayload;
+                  return (
+                    <AgentStatusOverlay
+                      key={`${payload.agentInstanceKey}-status`}
+                      container={overlay.container}
+                      status={payload.status}
+                    />
+                  );
+                })}
+                {agentShineOverlays.map((overlay) => {
+                  const payload = overlay.payload as AgentShinePayload;
+                  return (
+                    <AgentShineOverlay
+                      key={`${payload.agentInstanceKey}-shine`}
+                      container={overlay.container}
+                      elementId={overlay.elementId}
                     />
                   );
                 })}

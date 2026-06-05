@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.agrona.CloseHelper;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public final class ExporterRepository {
@@ -31,6 +32,7 @@ public final class ExporterRepository {
   private static final int NULL_PARTITION_ID = Integer.MIN_VALUE;
   private final ExternalJarRepository jarRepository;
   private final Map<String, ExporterDescriptor> exporters;
+  private @Nullable String licenseKey;
 
   public ExporterRepository() {
     this(new ArrayList<>());
@@ -46,6 +48,14 @@ public final class ExporterRepository {
         exporters.stream()
             .collect(Collectors.toMap(ExporterDescriptor::getId, Function.identity()));
     this.jarRepository = jarRepository;
+  }
+
+  public @Nullable String getLicenseKey() {
+    return licenseKey;
+  }
+
+  public void setLicenseKey(final @Nullable String licenseKey) {
+    this.licenseKey = licenseKey;
   }
 
   public Map<String, ExporterDescriptor> getExporters() {
@@ -104,6 +114,7 @@ public final class ExporterRepository {
               descriptor.getConfiguration(),
               NULL_PARTITION_ID,
               "",
+              licenseKey,
               new SimpleMeterRegistry(),
               InstantSource.system())) {
 

@@ -9,6 +9,7 @@ package io.camunda.zeebe.gateway.rest.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,9 +17,10 @@ import static org.mockito.Mockito.when;
 import io.camunda.search.entities.ClusterVariableEntity;
 import io.camunda.search.entities.ClusterVariableScope;
 import io.camunda.security.api.context.CamundaAuthenticationProvider;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.spring.CamundaSecurityLibraryProperties;
 import io.camunda.service.ClusterVariableServices;
 import io.camunda.service.ClusterVariableServices.ClusterVariableRequest;
+import io.camunda.service.registry.ServiceRegistry;
 import io.camunda.zeebe.gateway.rest.RestControllerTest;
 import io.camunda.zeebe.protocol.impl.record.value.clustervariable.ClusterVariableRecord;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +40,8 @@ import org.springframework.test.json.JsonCompareMode;
 @WebMvcTest(value = ClusterVariableController.class)
 public class ClusterVariableControllerTest extends RestControllerTest {
 
-  static final Pattern ID_PATTERN = Pattern.compile(SecurityConfiguration.DEFAULT_ID_REGEX);
+  static final Pattern ID_PATTERN =
+      Pattern.compile(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX);
   static final String CLUSTER_VARIABLE_PREFIX_URL = "/v2/cluster-variables";
   static final String GLOBAL_URL = CLUSTER_VARIABLE_PREFIX_URL + "/global";
   static final String GLOBAL_WITH_NAME_URL = GLOBAL_URL + "/%s";
@@ -47,14 +50,18 @@ public class ClusterVariableControllerTest extends RestControllerTest {
 
   @Captor ArgumentCaptor<ClusterVariableRequest> createRequestCaptor;
   @MockitoBean ClusterVariableServices clusterVariableServices;
-  @MockitoBean SecurityConfiguration securityConfiguration;
+  @MockitoBean CamundaSecurityLibraryProperties cslProperties;
   @MockitoBean CamundaAuthenticationProvider authenticationProvider;
+  @MockitoBean ServiceRegistry serviceRegistry;
 
   @BeforeEach
   void setupServices() {
+    lenient()
+        .when(serviceRegistry.clusterVariableServices(any()))
+        .thenReturn(clusterVariableServices);
     when(authenticationProvider.getCamundaAuthentication())
         .thenReturn(AUTHENTICATION_WITH_DEFAULT_TENANT);
-    when(securityConfiguration.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
+    when(cslProperties.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
   }
 
   @Test

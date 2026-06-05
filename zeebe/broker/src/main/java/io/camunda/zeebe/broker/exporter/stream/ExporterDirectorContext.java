@@ -17,6 +17,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 public final class ExporterDirectorContext {
 
@@ -34,6 +35,7 @@ public final class ExporterDirectorContext {
   private MeterRegistry meterRegistry;
   private InstantSource clock;
   private String clusterId = "";
+  private @Nullable String licenseKey;
   private String tenantName;
   private boolean sendOnLegacySubject = true;
   private boolean receiveOnLegacySubject = true;
@@ -84,6 +86,10 @@ public final class ExporterDirectorContext {
 
   public String getClusterId() {
     return clusterId;
+  }
+
+  public @Nullable String getLicenseKey() {
+    return licenseKey;
   }
 
   public String getTenantName() {
@@ -157,6 +163,11 @@ public final class ExporterDirectorContext {
 
   public ExporterDirectorContext clusterId(final String clusterId) {
     this.clusterId = clusterId;
+    return this;
+  }
+
+  public ExporterDirectorContext licenseKey(final @Nullable String licenseKey) {
+    this.licenseKey = licenseKey;
     return this;
   }
 

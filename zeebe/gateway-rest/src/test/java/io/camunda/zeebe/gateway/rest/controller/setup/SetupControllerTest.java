@@ -21,10 +21,11 @@ import io.camunda.security.api.model.CamundaAuthentication;
 import io.camunda.security.api.model.authz.DefaultRole;
 import io.camunda.security.api.model.authz.EntityType;
 import io.camunda.security.api.model.config.AuthenticationMethod;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.spring.CamundaSecurityLibraryProperties;
 import io.camunda.service.RoleServices;
 import io.camunda.service.UserServices;
 import io.camunda.service.UserServices.UserDTO;
+import io.camunda.service.registry.ServiceRegistry;
 import io.camunda.zeebe.gateway.rest.RestControllerTest;
 import io.camunda.zeebe.protocol.impl.record.value.user.UserRecord;
 import java.net.URI;
@@ -48,23 +49,26 @@ import org.springframework.test.json.JsonCompareMode;
 class SetupControllerTest extends RestControllerTest {
   private static final String BASE_PATH = "/v2/setup";
   private static final String USER_PATH = BASE_PATH + "/user";
-  private static final Pattern ID_PATTERN = Pattern.compile(SecurityConfiguration.DEFAULT_ID_REGEX);
+  private static final Pattern ID_PATTERN =
+      Pattern.compile(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX);
 
   @MockitoBean private UserServices userServices;
   @MockitoBean private RoleServices roleServices;
   @MockitoBean private CamundaAuthenticationProvider authenticationProvider;
+  @MockitoBean private ServiceRegistry serviceRegistry;
 
   @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
-  private SecurityConfiguration securityConfiguration;
+  private CamundaSecurityLibraryProperties cslProperties;
 
   @BeforeEach
   void setup() {
     final var anonymousAuthentication = CamundaAuthentication.anonymous();
+    when(serviceRegistry.userServices(any())).thenReturn(userServices);
+    when(serviceRegistry.roleServices(any())).thenReturn(roleServices);
     when(authenticationProvider.getAnonymousCamundaAuthentication())
         .thenReturn(anonymousAuthentication);
-    when(securityConfiguration.getAuthentication().getMethod())
-        .thenReturn(AuthenticationMethod.BASIC);
-    when(securityConfiguration.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
+    when(cslProperties.getAuthentication().getMethod()).thenReturn(AuthenticationMethod.BASIC);
+    when(cslProperties.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
   }
 
   @ParameterizedTest
@@ -120,8 +124,7 @@ class SetupControllerTest extends RestControllerTest {
   @Test
   void createAdminUserShouldReturnForbiddenWhenAuthenticationIsNotBasicAuth() {
     final var dto = validCreateUserRequest(UUID.randomUUID().toString());
-    when(securityConfiguration.getAuthentication().getMethod())
-        .thenReturn(AuthenticationMethod.OIDC);
+    when(cslProperties.getAuthentication().getMethod()).thenReturn(AuthenticationMethod.OIDC);
 
     // when then
     final var expectedBody =
@@ -347,7 +350,7 @@ class SetupControllerTest extends RestControllerTest {
               "detail": "The provided username contains illegal characters. It must match the pattern '%s'.",
               "instance": "%s"
             }"""
-            .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, USER_PATH));
+            .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, USER_PATH));
     verifyNoInteractions(userServices);
   }
 

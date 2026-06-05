@@ -20,7 +20,7 @@ import io.camunda.gateway.protocol.model.GroupCreateRequest;
 import io.camunda.gateway.protocol.model.GroupUpdateRequest;
 import io.camunda.security.api.context.CamundaAuthenticationProvider;
 import io.camunda.security.api.model.authz.EntityType;
-import io.camunda.security.configuration.SecurityConfiguration;
+import io.camunda.security.spring.CamundaSecurityLibraryProperties;
 import io.camunda.service.GroupServices;
 import io.camunda.service.GroupServices.GroupDTO;
 import io.camunda.service.GroupServices.GroupMemberDTO;
@@ -28,6 +28,7 @@ import io.camunda.service.MappingRuleServices;
 import io.camunda.service.RoleServices;
 import io.camunda.service.UserServices;
 import io.camunda.service.exception.ErrorMapper;
+import io.camunda.service.registry.ServiceRegistry;
 import io.camunda.zeebe.broker.client.api.dto.BrokerRejection;
 import io.camunda.zeebe.gateway.rest.RestControllerTest;
 import io.camunda.zeebe.gateway.rest.config.ApiFiltersConfiguration;
@@ -53,7 +54,8 @@ import org.springframework.test.json.JsonCompareMode;
 public class GroupControllerTest {
 
   private static final String GROUP_BASE_URL = "/v2/groups";
-  private static final Pattern ID_PATTERN = Pattern.compile(SecurityConfiguration.DEFAULT_ID_REGEX);
+  private static final Pattern ID_PATTERN =
+      Pattern.compile(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX);
 
   @Nested
   @WebMvcTest(GroupController.class)
@@ -61,7 +63,7 @@ public class GroupControllerTest {
   @TestPropertySource(properties = "camunda.security.authentication.oidc.groupsClaim=g1")
   public class CamundaGroupsDisabledTest extends RestControllerTest {
 
-    public static final String FORBIDDEN_MESSAGE =
+    private static final String FORBIDDEN_MESSAGE =
         """
         {
           "type": "about:blank",
@@ -71,6 +73,7 @@ public class GroupControllerTest {
           "instance": "%%s"
         }"""
             .formatted(GROUPS_API_DISABLED_ERROR_MESSAGE);
+    @MockitoBean private ServiceRegistry serviceRegistry;
 
     @Test
     void shouldReturnErrorOnCreate() {
@@ -222,13 +225,17 @@ public class GroupControllerTest {
     @MockitoBean private RoleServices roleServices;
     @MockitoBean private MappingRuleServices mappingRuleServices;
     @MockitoBean private CamundaAuthenticationProvider authenticationProvider;
-    @MockitoBean private SecurityConfiguration securityConfiguration;
+    @MockitoBean private CamundaSecurityLibraryProperties cslProperties;
+    @MockitoBean private ServiceRegistry serviceRegistry;
 
     @BeforeEach
     void setup() {
       when(authenticationProvider.getCamundaAuthentication())
           .thenReturn(AUTHENTICATION_WITH_DEFAULT_TENANT);
-      when(securityConfiguration.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
+      when(cslProperties.getCompiledIdValidationPattern()).thenReturn(ID_PATTERN);
+      when(serviceRegistry.groupServices(any())).thenReturn(groupServices);
+      when(serviceRegistry.mappingRuleServices(any())).thenReturn(mappingRuleServices);
+      when(serviceRegistry.roleServices(any())).thenReturn(roleServices);
     }
 
     @ParameterizedTest
@@ -413,7 +420,7 @@ public class GroupControllerTest {
                 "detail": "The provided groupId contains illegal characters. It must match the pattern '%s'.",
                 "instance": "%s"
               }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, GROUP_BASE_URL),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, GROUP_BASE_URL),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }
@@ -640,7 +647,7 @@ public class GroupControllerTest {
                 "detail": "The provided groupId contains illegal characters. It must match the pattern '%s'.",
                 "instance": "%s"
               }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, path),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, path),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }
@@ -856,7 +863,7 @@ public class GroupControllerTest {
                 "detail": "The provided mappingRuleId contains illegal characters. It must match the pattern '%s'.",
                 "instance": "%s"
               }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, path),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, path),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }
@@ -887,7 +894,7 @@ public class GroupControllerTest {
                 "detail": "The provided groupId contains illegal characters. It must match the pattern '%s'.",
                 "instance": "%s"
               }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, path),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, path),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }
@@ -1079,7 +1086,7 @@ public class GroupControllerTest {
                   "detail": "The provided mappingRuleId contains illegal characters. It must match the pattern '%s'.",
                   "instance": "%s"
                 }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, path),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, path),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }
@@ -1109,7 +1116,7 @@ public class GroupControllerTest {
                   "detail": "The provided groupId contains illegal characters. It must match the pattern '%s'.",
                   "instance": "%s"
                 }"""
-                  .formatted(SecurityConfiguration.DEFAULT_ID_REGEX, path),
+                  .formatted(CamundaSecurityLibraryProperties.DEFAULT_ID_REGEX, path),
               JsonCompareMode.STRICT);
       verifyNoInteractions(groupServices);
     }

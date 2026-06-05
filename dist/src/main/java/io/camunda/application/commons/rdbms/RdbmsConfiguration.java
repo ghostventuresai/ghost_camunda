@@ -57,6 +57,7 @@ import io.camunda.db.rdbms.read.service.UsageMetricsDbReader;
 import io.camunda.db.rdbms.read.service.UserDbReader;
 import io.camunda.db.rdbms.read.service.UserTaskDbReader;
 import io.camunda.db.rdbms.read.service.VariableDbReader;
+import io.camunda.db.rdbms.read.service.WaitStateDbReader;
 import io.camunda.db.rdbms.sql.AgentInstanceMapper;
 import io.camunda.db.rdbms.sql.AuditLogMapper;
 import io.camunda.db.rdbms.sql.AuthorizationMapper;
@@ -90,9 +91,9 @@ import io.camunda.db.rdbms.sql.UsageMetricTUMapper;
 import io.camunda.db.rdbms.sql.UserMapper;
 import io.camunda.db.rdbms.sql.UserTaskMapper;
 import io.camunda.db.rdbms.sql.VariableMapper;
+import io.camunda.db.rdbms.sql.WaitStateMapper;
 import io.camunda.db.rdbms.write.RdbmsMapperBundle;
 import io.camunda.db.rdbms.write.RdbmsWriterFactory;
-import io.camunda.db.rdbms.write.queue.TransactionRunner;
 import io.camunda.db.rdbms.write.service.PersistentWebSessionWriter;
 import io.camunda.search.clients.reader.ProcessDefinitionMessageSubscriptionStatisticsReader;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -102,14 +103,12 @@ import java.util.Map;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.health.contributor.HealthContributor;
 import org.springframework.boot.jdbc.health.DataSourceHealthIndicator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnSecondaryStorageType(SecondaryStorageType.rdbms)
@@ -139,6 +138,12 @@ public class RdbmsConfiguration {
   public ClusterVariableDbReader clusterVariableRdbmsReader(
       final ClusterVariableMapper clusterVariableMapper, final RdbmsReaderConfig readerConfig) {
     return new ClusterVariableDbReader(clusterVariableMapper, readerConfig);
+  }
+
+  @Bean
+  public WaitStateDbReader waitStateRdbmsReader(
+      final WaitStateMapper waitStateMapper, final RdbmsReaderConfig readerConfig) {
+    return new WaitStateDbReader(waitStateMapper, readerConfig);
   }
 
   @Bean
@@ -417,24 +422,9 @@ public class RdbmsConfiguration {
   }
 
   @Bean
-  public TransactionRunner transactionRunner(
-      final ObjectProvider<PlatformTransactionManager> transactionManagerProvider) {
-    final var transactionManager = transactionManagerProvider.getIfAvailable();
-    if (transactionManager == null) {
-      LOG.warn(
-          "No PlatformTransactionManager bean available — falling back to a noop TransactionRunner. "
-              + "Batched RDBMS writes will not be transactional and will not roll back on failure.");
-      return TransactionRunner.noop();
-    }
-    return new SpringTransactionRunner(transactionManager);
-  }
-
-  @Bean
   public RdbmsWriterFactory rdbmsWriterFactory(
-      final Map<String, RdbmsMapperBundle> rdbmsMapperBundles,
-      final MeterRegistry meterRegistry,
-      final TransactionRunner transactionRunner) {
-    return new RdbmsWriterFactory(rdbmsMapperBundles, meterRegistry, transactionRunner);
+      final Map<String, RdbmsMapperBundle> rdbmsMapperBundles, final MeterRegistry meterRegistry) {
+    return new RdbmsWriterFactory(rdbmsMapperBundles, meterRegistry);
   }
 
   @Bean
@@ -443,6 +433,7 @@ public class RdbmsConfiguration {
       final AgentInstanceDbReader agentInstanceDbReader,
       final VariableDbReader variableReader,
       final ClusterVariableDbReader clusterVariableDbReader,
+      final WaitStateDbReader waitStateReader,
       final AuditLogDbReader auditLogReader,
       final AuthorizationDbReader authorizationReader,
       final DecisionDefinitionDbReader decisionDefinitionReader,
@@ -500,6 +491,7 @@ public class RdbmsConfiguration {
         processInstanceReader,
         variableReader,
         clusterVariableDbReader,
+        waitStateReader,
         roleReader,
         roleMemberReader,
         tenantReader,

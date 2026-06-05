@@ -141,6 +141,8 @@ public class BrokerBasedPropertiesOverride {
 
     populateFromSecurity(override);
 
+    override.setLicenseKey(unifiedConfiguration.getCamunda().getLicense().getKey());
+
     return override;
   }
 
@@ -941,6 +943,12 @@ public class BrokerBasedPropertiesOverride {
                       database.getBatchOperationItemInsertBlockSize());
                   config.setAuditLog(
                       unifiedConfiguration.getCamunda().getData().getAuditLog().toConfiguration());
+                  config.setWaitState(
+                      unifiedConfiguration
+                          .getCamunda()
+                          .getData()
+                          .getWaitStates()
+                          .toConfiguration());
                   config.setHistoryDeletion(
                       unifiedConfiguration
                           .getCamunda()
@@ -1099,15 +1107,18 @@ public class BrokerBasedPropertiesOverride {
   }
 
   private void populateFromProcessInstanceCreation(final BrokerBasedProperties override) {
-    override
-        .getExperimental()
-        .getEngine()
-        .getProcessInstanceCreation()
-        .setBusinessIdUniquenessEnabled(
-            unifiedConfiguration
-                .getCamunda()
-                .getProcessInstanceCreation()
-                .isBusinessIdUniquenessEnabled());
+    final var processInstanceCreation =
+        unifiedConfiguration.getCamunda().getProcessInstanceCreation();
+    final var processInstanceCreationCfg =
+        override.getExperimental().getEngine().getProcessInstanceCreation();
+    processInstanceCreationCfg.setBusinessIdUniquenessEnabled(
+        processInstanceCreation.isBusinessIdUniquenessEnabled());
+    processInstanceCreationCfg.setMessageStartDedupExpirationSweepInterval(
+        processInstanceCreation.getMessageStartDedupExpirationSweepInterval());
+    processInstanceCreationCfg.setMessageStartDedupExpirationSweepBatchLimit(
+        processInstanceCreation.getMessageStartDedupExpirationSweepBatchLimit());
+    processInstanceCreationCfg.setMessageStartAskRetryInterval(
+        processInstanceCreation.getMessageStartAskRetryInterval());
   }
 
   private void populateFromJobs(final BrokerBasedProperties override) {

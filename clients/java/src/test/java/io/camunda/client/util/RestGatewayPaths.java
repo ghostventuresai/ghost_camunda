@@ -21,6 +21,9 @@ public class RestGatewayPaths {
 
   private static final String URL_AUTHORIZATION = REST_API_PATH + "/authorizations/%s";
   private static final String URL_AUTHORIZATIONS = REST_API_PATH + "/authorizations";
+  private static final String URL_AGENT_INSTANCE = REST_API_PATH + "/agent-instances/%s";
+  private static final String URL_AGENT_INSTANCES_SEARCH =
+      REST_API_PATH + "/agent-instances/search";
   private static final String URL_BATCH_OPERATION = REST_API_PATH + "/batch-operations/%s";
   private static final String URL_BATCH_OPERATIONS_SEARCH =
       REST_API_PATH + "/batch-operations/search";
@@ -112,6 +115,8 @@ public class RestGatewayPaths {
   private static final String URL_VARIABLE = REST_API_PATH + "/variables/%s";
   private static final String URL_AUDIT_LOG_GET = REST_API_PATH + "/audit-logs/%s";
   private static final String URL_AUDIT_LOG_SEARCH = REST_API_PATH + "/audit-logs/search";
+  private static final String URL_ELEMENT_INSTANCE_WAIT_STATE_SEARCH =
+      REST_API_PATH + "/element-instances/wait-states/search";
   private static final String URL_PROCESS_DEFINITION_INSTANCE_STATISTICS =
       REST_API_PATH + "/process-definitions/statistics/process-instances";
   private static final String URL_PROCESS_DEFINITION_INSTANCE_VERSION_STATISTICS =
@@ -434,6 +439,10 @@ public class RestGatewayPaths {
     return String.format(URL_AUDIT_LOG_SEARCH);
   }
 
+  public static String getElementInstanceWaitStateSearchUrl() {
+    return URL_ELEMENT_INSTANCE_WAIT_STATE_SEARCH;
+  }
+
   public static String getUserTaskAuditLogSearchUrl(final long userTaskKey) {
     return String.format(URL_USER_TASK_AUDIT_LOG, userTaskKey);
   }
@@ -484,6 +493,14 @@ public class RestGatewayPaths {
 
   public static String getJobErrorStatisticsUrl() {
     return URL_JOB_ERROR_STATISTICS;
+  }
+
+  public static String getAgentInstanceUrl(final long agentInstanceKey) {
+    return String.format(URL_AGENT_INSTANCE, agentInstanceKey);
+  }
+
+  public static String getAgentInstancesSearchUrl() {
+    return URL_AGENT_INSTANCES_SEARCH;
   }
 
   public static String getResourceDeletionUrl(final long resourceKey) {
