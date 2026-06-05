@@ -74,8 +74,8 @@ const headerColumns = [
   },
   {
     header: 'Request Source',
-    key: 'requestSource',
-    sortKey: 'requestSource',
+    key: 'requestSourceChannelType',
+    sortKey: 'requestSourceChannelType',
   },
   {
     header: 'Date',
@@ -201,7 +201,19 @@ const OperationsLogTab: React.FC = observer(() => {
         entityType: spaceAndCapitalize(item.entityType.toString()),
         entityKey: <CellEntityKey item={item} />,
         user: <CellActor item={item} />,
-        requestSource: item.requestSource ?? '–',
+        requestSourceChannelType: item.requestSourceChannelType ? (
+          <span>
+            {item.requestSourceChannelType}
+            {item.requestSourceToolName && (
+              <>
+                <br />
+                <small>{item.requestSourceToolName}</small>
+              </>
+            )}
+          </span>
+        ) : (
+          '–'
+        ),
         timestamp: formatDate(item.timestamp),
         comment: (
           <Button

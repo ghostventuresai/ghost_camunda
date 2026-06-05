@@ -22,7 +22,7 @@ type OperationsLogFilterField =
   | 'timestampBefore'
   | 'timestampAfter'
   | 'tenantId'
-  | 'requestSource';
+  | 'requestSourceChannelType';
 
 type OperationsLogFilters = {
   processDefinitionId?: string;
@@ -35,7 +35,7 @@ type OperationsLogFilters = {
   timestampBefore?: string;
   timestampAfter?: string;
   tenantId?: string;
-  requestSource?: string;
+  requestSourceChannelType?: string;
 };
 
 const AUDIT_LOG_FILTER_FIELDS: (keyof OperationsLogFilters)[] = [
@@ -49,7 +49,7 @@ const AUDIT_LOG_FILTER_FIELDS: (keyof OperationsLogFilters)[] = [
   'timestampBefore',
   'timestampAfter',
   'tenantId',
-  'requestSource',
+  'requestSourceChannelType',
 ];
 
 const AUDIT_LOG_ENTITY_TYPE_FILTER_VALUES: AuditLogEntityType[] = [

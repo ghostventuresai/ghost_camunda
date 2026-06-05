@@ -193,7 +193,7 @@ const DetailsModal: React.FC<Props> = ({isOpen, onClose, auditLog}) => {
             </FirstColumn>
             <SecondColumn>{formatDate(auditLog.timestamp)}</SecondColumn>
           </VerticallyAlignedRow>
-          {auditLog.requestSource && (
+          {auditLog.requestSourceChannelType && (
             <VerticallyAlignedRow>
               <FirstColumn noWrap>
                 <IconText>
@@ -203,8 +203,13 @@ const DetailsModal: React.FC<Props> = ({isOpen, onClose, auditLog}) => {
               </FirstColumn>
               <SecondColumn>
                 <CodeSnippet type="inline" wrapText>
-                  {auditLog.requestSource}
+                  {auditLog.requestSourceChannelType}
                 </CodeSnippet>
+                {auditLog.requestSourceToolName && (
+                  <CodeSnippet type="inline" wrapText>
+                    {auditLog.requestSourceToolName}
+                  </CodeSnippet>
+                )}
               </SecondColumn>
             </VerticallyAlignedRow>
           )}

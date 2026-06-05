@@ -89,8 +89,8 @@ const headerColumns = [
   },
   {
     header: 'Request source',
-    key: 'requestSource',
-    sortKey: 'requestSource',
+    key: 'requestSourceChannelType',
+    sortKey: 'requestSourceChannelType',
   },
   {
     header: 'Date',
@@ -161,7 +161,7 @@ const InstancesTable: React.FC = observer(() => {
               }
             : undefined,
         actorId: filterValues.actorId,
-        requestSource: filterValues.requestSource,
+        requestSourceChannelType: filterValues.requestSourceChannelType,
       },
     };
   }, [
@@ -254,7 +254,19 @@ const InstancesTable: React.FC = observer(() => {
           ),
           details: <CellDetails item={item} />,
           user: <CellActor item={item} />,
-          requestSource: item.requestSource ?? '-',
+          requestSourceChannelType: item.requestSourceChannelType ? (
+            <span>
+              {item.requestSourceChannelType}
+              {item.requestSourceToolName && (
+                <>
+                  <br />
+                  <small>{item.requestSourceToolName}</small>
+                </>
+              )}
+            </span>
+          ) : (
+            '-'
+          ),
           timestamp: formatDate(item.timestamp),
           comment: (
             <CellComment item={item} setDetailsModal={setDetailsModal} />

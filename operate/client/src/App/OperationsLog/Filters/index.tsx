@@ -188,11 +188,11 @@ const Filters: React.FC = observer(() => {
                           />
                         )}
                       </Field>
-                      <Field name="requestSource">
+                      <Field name="requestSourceChannelType">
                         {({input}) => (
                           <TextInputField
                             {...input}
-                            id="requestSource"
+                            id="requestSourceChannelType"
                             size="sm"
                             labelText="Request source"
                             type="text"
