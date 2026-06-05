@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
+import io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper;
 import io.camunda.db.rdbms.sql.VariableMapper;
 import io.camunda.db.rdbms.write.RdbmsWriterConfig;
 import io.camunda.db.rdbms.write.domain.VariableDbModel;
@@ -33,8 +34,10 @@ class VariableWriterTest {
   private final VendorDatabaseProperties vendorDatabaseProperties =
       mock(VendorDatabaseProperties.class);
   private final RdbmsWriterConfig config = mock(RdbmsWriterConfig.class, RETURNS_DEEP_STUBS);
+  private final ProcessDefinitionVariableNameLookupMapper lookupMapper =
+      mock(ProcessDefinitionVariableNameLookupMapper.class);
   private final VariableWriter writer =
-      new VariableWriter(executionQueue, mapper, vendorDatabaseProperties, config);
+      new VariableWriter(executionQueue, mapper, vendorDatabaseProperties, config, lookupMapper);
 
   @Test
   void shouldCreateVariable() {
@@ -45,8 +48,11 @@ class VariableWriterTest {
     final var truncatedModel = mock(VariableDbModel.class);
     when(model.truncateValue(anyInt(), anyInt())).thenReturn(truncatedModel);
     when(model.variableKey()).thenReturn(123L);
+    when(truncatedModel.variableKey()).thenReturn(123L);
+    when(truncatedModel.tenantId()).thenReturn("tenant-id");
+    when(truncatedModel.name()).thenReturn("var-name");
 
-    writer.create(model);
+    writer.create(model, 456L);
 
     verify(executionQueue)
         .executeInQueue(
@@ -63,6 +69,17 @@ class VariableWriterTest {
                             .dbModels()
                             .getFirst()
                             .equals(truncatedModel)));
+
+    verify(executionQueue)
+        .executeInQueue(
+            argThat(
+                queueItem ->
+                    queueItem.contextType() == ContextType.PROCESS_DEF_VAR_NAME_LOOKUP
+                        && queueItem.statementType() == WriteStatementType.INSERT
+                        && queueItem
+                            .statementId()
+                            .equals(
+                                "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.upsertLookupEntry")));
   }
 
   @Test

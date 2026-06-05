@@ -8,8 +8,10 @@
 package io.camunda.db.rdbms.write.service;
 
 import io.camunda.db.rdbms.config.VendorDatabaseProperties;
+import io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper;
 import io.camunda.db.rdbms.sql.VariableMapper;
 import io.camunda.db.rdbms.write.RdbmsWriterConfig;
+import io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel;
 import io.camunda.db.rdbms.write.domain.VariableDbModel;
 import io.camunda.db.rdbms.write.queue.BatchInsertDto;
 import io.camunda.db.rdbms.write.queue.ContextType;
@@ -17,25 +19,33 @@ import io.camunda.db.rdbms.write.queue.ExecutionQueue;
 import io.camunda.db.rdbms.write.queue.InsertVariableMerger;
 import io.camunda.db.rdbms.write.queue.QueueItem;
 import io.camunda.db.rdbms.write.queue.WriteStatementType;
+import java.util.List;
 
 public class VariableWriter extends ProcessInstanceDependant implements RdbmsWriter {
 
   private final ExecutionQueue executionQueue;
   private final VendorDatabaseProperties vendorDatabaseProperties;
   private final RdbmsWriterConfig config;
+  private final ProcessDefinitionVariableNameLookupMapper lookupMapper;
 
   public VariableWriter(
       final ExecutionQueue executionQueue,
       final VariableMapper mapper,
       final VendorDatabaseProperties vendorDatabaseProperties,
-      final RdbmsWriterConfig config) {
+      final RdbmsWriterConfig config,
+      final ProcessDefinitionVariableNameLookupMapper lookupMapper) {
     super(mapper);
     this.executionQueue = executionQueue;
     this.vendorDatabaseProperties = vendorDatabaseProperties;
     this.config = config;
+    this.lookupMapper = lookupMapper;
   }
 
   public void create(final VariableDbModel variable) {
+    create(variable, null);
+  }
+
+  public void create(final VariableDbModel variable, final Long processDefinitionKey) {
     final var truncatedVariable =
         variable.truncateValue(
             vendorDatabaseProperties.variableValuePreviewSize(),
@@ -55,6 +65,31 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
               "io.camunda.db.rdbms.sql.VariableMapper.insert",
               new BatchInsertDto<>(truncatedVariable)));
     }
+
+    // Generate lookup table entry for the variable if it is associated with a process definition.
+    // This allows efficient autocomplete searches for process definition variables.
+    if (processDefinitionKey != null) {
+      executionQueue.executeInQueue(
+          new QueueItem(
+              ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
+              WriteStatementType.INSERT,
+              truncatedVariable.variableKey(),
+              "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.upsertLookupEntry",
+              new ProcessDefinitionVariableNameLookupDbModel(
+                  processDefinitionKey, truncatedVariable.tenantId(), truncatedVariable.name())));
+    }
+  }
+
+  @Override
+  public int deleteProcessInstanceRelatedData(
+      final List<Long> processInstanceKeys, final int limit) {
+
+    if (processInstanceKeys != null && !processInstanceKeys.isEmpty()) {
+      // Decrement and cleanup must run before variable rows are deleted
+      lookupMapper.decrementRefCount(processInstanceKeys);
+      lookupMapper.deleteZeroRefCountEntry(processInstanceKeys);
+    }
+    return super.deleteProcessInstanceRelatedData(processInstanceKeys, limit);
   }
 
   public void update(final VariableDbModel variable) {

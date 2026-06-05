@@ -33,7 +33,7 @@ public class VariableExportHandler implements RdbmsExportHandler<VariableRecordV
   public void export(final Record<VariableRecordValue> record) {
     final VariableRecordValue value = record.getValue();
     if (record.getIntent() == VariableIntent.CREATED) {
-      variableWriter.create(map(record.getKey(), record));
+      variableWriter.create(map(record.getKey(), record), value.getProcessDefinitionKey());
     } else if (record.getIntent() == VariableIntent.UPDATED) {
       variableWriter.update(map(record.getKey(), record));
     } else if (record.getIntent() == VariableIntent.MIGRATED) {

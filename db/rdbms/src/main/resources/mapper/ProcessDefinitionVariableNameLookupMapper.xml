@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  ~ Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH under
+  ~ one or more contributor license agreements. See the NOTICE file distributed
+  ~ with this work for additional information regarding copyright ownership.
+  ~ Licensed under the Camunda License 1.0. You may not use this file
+  ~ except in compliance with the Camunda License 1.0.
+  -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper">
+
+  <!-- PostgreSQL: ON CONFLICT DO UPDATE -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="postgresql">
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=VARCHAR}, #{tenantId, jdbcType=VARCHAR}, 1)
+    ON CONFLICT (PROCESS_DEFINITION_KEY, VAR_NAME)
+    DO UPDATE SET REF_COUNT = ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP.REF_COUNT + 1
+  </insert>
+
+  <!-- MySQL: ON DUPLICATE KEY UPDATE -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="mysql">
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=NVARCHAR}, #{tenantId, jdbcType=NVARCHAR}, 1)
+    ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
+  </insert>
+
+  <!-- MariaDB: ON DUPLICATE KEY UPDATE -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="mariadb">
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=NVARCHAR}, #{tenantId, jdbcType=NVARCHAR}, 1)
+    ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
+  </insert>
+
+  <!-- H2: MERGE INTO -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="h2">
+    MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
+    USING (SELECT CAST(#{processDefinitionKey} AS BIGINT) AS PROCESS_DEFINITION_KEY,
+                  CAST(#{varName} AS VARCHAR) AS VAR_NAME,
+                  CAST(#{tenantId} AS VARCHAR) AS TENANT_ID) s
+    ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
+        AND t.VAR_NAME = s.VAR_NAME)
+    WHEN MATCHED THEN UPDATE SET t.REF_COUNT = t.REF_COUNT + 1
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (s.PROCESS_DEFINITION_KEY, s.VAR_NAME, s.TENANT_ID, 1)
+  </insert>
+
+  <!-- Oracle: MERGE INTO ... USING dual -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="oracle">
+    MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
+    USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME,
+                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID
+           FROM dual) s
+    ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
+        AND t.VAR_NAME = s.VAR_NAME)
+    WHEN MATCHED THEN UPDATE SET t.REF_COUNT = t.REF_COUNT + 1
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (s.PROCESS_DEFINITION_KEY, s.VAR_NAME, s.TENANT_ID, 1)
+  </insert>
+
+  <!-- MSSQL: MERGE -->
+  <insert id="upsertLookupEntry"
+    parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
+    databaseId="mssql">
+    MERGE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP AS target
+    USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME,
+                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID) AS source
+    ON (target.PROCESS_DEFINITION_KEY = source.PROCESS_DEFINITION_KEY
+        AND target.VAR_NAME = source.VAR_NAME)
+    WHEN MATCHED THEN UPDATE SET target.REF_COUNT = target.REF_COUNT + 1
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (source.PROCESS_DEFINITION_KEY, source.VAR_NAME, source.TENANT_ID, 1);
+  </insert>
+
+  <!--
+    Decrements REF_COUNT for every (processDefinitionKey, varName) combination that is
+    referenced by the variables of the given process instances. The decrement amount equals the
+    number of variable rows for each combination (one increment was recorded per variable creation).
+    The join through PROCESS_INSTANCE resolves the processDefinitionKey that was stored at create
+    time. Only applied where REF_COUNT is sufficient to avoid going negative.
+  -->
+
+  <!-- PostgreSQL -->
+  <update id="decrementRefCount" databaseId="postgresql">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    SET REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub
+    WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+      AND lk.VAR_NAME = sub.VAR_NAME
+      AND lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MySQL -->
+  <update id="decrementRefCount" databaseId="mysql">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND lk.VAR_NAME = sub.VAR_NAME
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MariaDB -->
+  <update id="decrementRefCount" databaseId="mariadb">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND lk.VAR_NAME = sub.VAR_NAME
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- H2 -->
+  <update id="decrementRefCount" databaseId="h2">
+    UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    SET REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub
+    WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+      AND lk.VAR_NAME = sub.VAR_NAME
+      AND lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- Oracle: MERGE used because Oracle does not support UPDATE ... FROM -->
+  <update id="decrementRefCount" databaseId="oracle">
+    MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    USING (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub ON (lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+        AND lk.VAR_NAME = sub.VAR_NAME)
+    WHEN MATCHED THEN UPDATE SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!-- MSSQL -->
+  <update id="decrementRefCount" databaseId="mssql">
+    UPDATE lk
+    SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
+    FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
+    JOIN (
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
+        FROM ${prefix}VARIABLE v
+        JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
+        WHERE v.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
+    ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
+         AND lk.VAR_NAME = sub.VAR_NAME
+    WHERE lk.REF_COUNT &gt;= sub.cnt
+  </update>
+
+  <!--
+    Deletes lookup entries with REF_COUNT = 0 for any process definition associated with the given
+    process instances. Scoped to the relevant process definitions to avoid touching unrelated rows.
+  -->
+  <delete id="deleteZeroRefCountEntry">
+    DELETE FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    WHERE REF_COUNT = 0
+      AND PROCESS_DEFINITION_KEY IN (
+        SELECT DISTINCT pi.PROCESS_DEFINITION_KEY
+        FROM ${prefix}PROCESS_INSTANCE pi
+        WHERE pi.PROCESS_INSTANCE_KEY IN
+        <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+      )
+  </delete>
+
+  <select id="findRefCount" resultType="java.lang.Integer">
+    SELECT REF_COUNT FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
+      AND VAR_NAME = #{varName}
+  </select>
+
+  <!-- Removes all lookup entries for the given process definitions, used when a process definition is deleted. -->
+  <delete id="deleteByProcessDefinitionKeys">
+    DELETE FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    WHERE PROCESS_DEFINITION_KEY IN
+    <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
+  </delete>
+
+</mapper>
