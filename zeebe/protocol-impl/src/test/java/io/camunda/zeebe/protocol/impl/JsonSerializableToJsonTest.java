@@ -869,6 +869,7 @@ final class JsonSerializableToJsonTest {
                       "variables": {
                         "foo": "bar"
                       },
+                      "secretPaths": {},
                       "retries": 3,
                       "priority": 0,
                       "jobKind": "BPMN_ELEMENT",
@@ -1058,6 +1059,7 @@ final class JsonSerializableToJsonTest {
                   "variables": {
                     "foo": "bar"
                   },
+                  "secretPaths": {},
                   "retries": 12,
                   "priority": 42,
                   "jobKind": "BPMN_ELEMENT",
@@ -1136,6 +1138,7 @@ final class JsonSerializableToJsonTest {
                   "elementInstanceKey": -1,
                   "elementType": "UNSPECIFIED",
                   "variables": {},
+                  "secretPaths": {},
                   "worker": "",
                   "retries": -1,
                   "priority": 0,
@@ -1198,6 +1201,7 @@ final class JsonSerializableToJsonTest {
                   "variables": {
                     "foo": null
                   },
+                  "secretPaths": {},
                   "deadline": -1,
                   "timeout": -1,
                   "worker": "",
