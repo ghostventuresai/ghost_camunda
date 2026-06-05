@@ -188,6 +188,18 @@ const Filters: React.FC = observer(() => {
                           />
                         )}
                       </Field>
+                      <Field name="requestSourceChannelType">
+                        {({input}) => (
+                          <TextInputField
+                            {...input}
+                            id="requestSourceChannelType"
+                            size="sm"
+                            labelText="Request source"
+                            type="text"
+                            placeholder="e.g. MCP"
+                          />
+                        )}
+                      </Field>
                       <DateRangeField
                         isModalOpen={isDateRangeModalOpen}
                         onModalClose={() => setIsDateRangeModalOpen(false)}

@@ -111,6 +111,8 @@ describe('OperationsLogTab', () => {
           userTaskKey: null,
           formKey: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
         },
       ],
       page: {

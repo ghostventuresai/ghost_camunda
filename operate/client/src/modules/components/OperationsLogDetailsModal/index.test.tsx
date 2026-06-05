@@ -43,6 +43,8 @@ const baseAuditLog: AuditLog = {
   relatedEntityType: null,
   entityDescription: null,
   agentElementId: null,
+  requestSourceChannelType: null,
+  requestSourceToolName: null,
 };
 
 const Wrapper: React.FC<{children: React.ReactNode}> = ({children}) => (
@@ -119,5 +121,46 @@ describe('DetailsModal', () => {
     });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/batch-operations/999');
+  });
+
+  it('renders requestSourceChannelType when set', () => {
+    render(
+      <DetailsModal
+        isOpen
+        onClose={() => {}}
+        auditLog={{...baseAuditLog, requestSourceChannelType: 'MCP'}}
+      />,
+      {wrapper: Wrapper},
+    );
+
+    expect(screen.getByText('Request source')).toBeInTheDocument();
+    expect(screen.getByText('MCP')).toBeInTheDocument();
+  });
+
+  it('renders requestSourceToolName when set', () => {
+    render(
+      <DetailsModal
+        isOpen
+        onClose={() => {}}
+        auditLog={{
+          ...baseAuditLog,
+          requestSourceChannelType: 'MCP',
+          requestSourceToolName: 'get-process',
+        }}
+      />,
+      {wrapper: Wrapper},
+    );
+
+    expect(screen.getByText('Request source')).toBeInTheDocument();
+    expect(screen.getByText('MCP')).toBeInTheDocument();
+    expect(screen.getByText('get-process')).toBeInTheDocument();
+  });
+
+  it('does not render requestSource row when null', () => {
+    render(<DetailsModal isOpen onClose={() => {}} auditLog={baseAuditLog} />, {
+      wrapper: Wrapper,
+    });
+
+    expect(screen.queryByText('Request source')).not.toBeInTheDocument();
   });
 });

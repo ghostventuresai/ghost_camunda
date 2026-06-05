@@ -156,6 +156,9 @@ describe('OperationsLog InstancesTable', () => {
       screen.getByRole('columnheader', {name: /actor/i}),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole('columnheader', {name: /request source/i}),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole('columnheader', {name: /date/i}),
     ).toBeInTheDocument();
   });
@@ -195,6 +198,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
         },
         {
           auditLogKey: '456',
@@ -228,6 +233,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
         },
       ]),
     );
@@ -282,6 +289,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
           entityDescription: null,
         },
       ]),
@@ -335,6 +344,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
           entityDescription: null,
         },
       ]),
@@ -403,6 +414,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
           entityDescription: null,
         },
       ]),
@@ -449,6 +462,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
           entityDescription: null,
         },
       ]),
@@ -501,6 +516,8 @@ describe('OperationsLog InstancesTable', () => {
           relatedEntityKey: null,
           relatedEntityType: null,
           agentElementId: null,
+          requestSourceChannelType: null,
+          requestSourceToolName: null,
           entityDescription: null,
         },
       ]),
