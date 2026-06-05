@@ -13,6 +13,6 @@
 //   return response.json();
 // }
 
-export async function loadAgenticDashboard() {
+export async function loadAgenticDashboard(): Promise<{tiles: unknown[]; availableFilters: unknown[]}> {
   return {tiles: [], availableFilters: []};
 }

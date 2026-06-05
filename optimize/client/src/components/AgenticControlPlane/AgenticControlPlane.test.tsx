@@ -31,7 +31,7 @@ jest.mock('./service', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  loadAgenticDashboard.mockReturnValue({tiles: [], availableFilters: []});
+  (loadAgenticDashboard as jest.Mock).mockReturnValue({tiles: [], availableFilters: []});
 });
 
 it('should show a loading state while the dashboard is being fetched', () => {
@@ -104,13 +104,13 @@ it('should render the page header with title and description', async () => {
 
   await runAllEffects();
 
-  expect(node.find('.AgenticControlPlane__title')).toExist();
-  expect(node.find('.AgenticControlPlane__description')).toExist();
+  expect(node.find('.title')).toExist();
+  expect(node.find('.description')).toExist();
 });
 
 it('should pass the loaded tiles to DashboardRenderer', async () => {
   const tiles = [{id: 'report-1', position: {x: 0, y: 0}, dimensions: {width: 4, height: 3}}];
-  loadAgenticDashboard.mockReturnValueOnce({tiles, availableFilters: []});
+  (loadAgenticDashboard as jest.Mock).mockReturnValueOnce({tiles, availableFilters: []});
 
   const node = shallow(<AgenticControlPlane />);
 

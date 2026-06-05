@@ -19,15 +19,20 @@ export const DATE_PRESETS = [
   {id: '3m', translationKey: 'agenticControlPlane.presets.last3Months', value: 3, unit: 'months'},
   {id: '6m', translationKey: 'agenticControlPlane.presets.last6Months', value: 6, unit: 'months'},
   {id: '12m', translationKey: 'agenticControlPlane.presets.last12Months', value: 12, unit: 'months'},
-];
+] as const;
 
-export function FilterBar({preset, onPresetChange}) {
-  const selected = DATE_PRESETS.find((p) => p.id === preset);
+interface FilterBarProps {
+  preset: string;
+  onPresetChange: (preset: string) => void;
+}
+
+export function FilterBar({preset, onPresetChange}: FilterBarProps) {
+  const selected = DATE_PRESETS.find((p) => p.id === preset)!;
 
   return (
     <div className="FilterBar">
-      <div className="FilterBar__dateRange">
-        <span className="FilterBar__label">{t('agenticControlPlane.dateRange')}</span>
+      <div className="dateRange">
+        <span className="label">{t('agenticControlPlane.dateRange')}</span>
         <MenuDropdown label={t(selected.translationKey)} size="sm">
           {DATE_PRESETS.map((p) => (
             <MenuItemSelectable

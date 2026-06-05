@@ -19,7 +19,19 @@ import {loadAgenticDashboard} from './service';
 
 import './AgenticControlPlane.scss';
 
-function presetToFilter(preset) {
+interface DateFilter {
+  type: string;
+  filterLevel: string;
+  data: {
+    type: string;
+    start: {value: number; unit: string};
+    end: null;
+    excludeUndefined: boolean;
+    includeUndefined: boolean;
+  };
+}
+
+function presetToFilter(preset: (typeof DATE_PRESETS)[number]): DateFilter {
   return {
     type: 'instanceEndDate',
     filterLevel: 'instance',
@@ -35,14 +47,14 @@ function presetToFilter(preset) {
 
 export function AgenticControlPlane() {
   const [preset, setPreset] = useState('30d');
-  const [dashboard, setDashboard] = useState(null);
+  const [dashboard, setDashboard] = useState<{tiles: unknown[]; availableFilters: unknown[]} | null>(null);
   const {mightFail} = useErrorHandling();
 
   useEffect(() => {
     mightFail(loadAgenticDashboard(), setDashboard, showError);
   }, [mightFail]);
 
-  const selectedPreset = DATE_PRESETS.find((p) => p.id === preset);
+  const selectedPreset = DATE_PRESETS.find((p) => p.id === preset)!;
   const filter = [presetToFilter(selectedPreset)];
 
   if (!dashboard) {
@@ -51,9 +63,9 @@ export function AgenticControlPlane() {
 
   return (
     <div className="AgenticControlPlane">
-      <div className="AgenticControlPlane__header">
-        <h1 className="AgenticControlPlane__title">{t('agenticControlPlane.title')}</h1>
-        <p className="AgenticControlPlane__description">{t('agenticControlPlane.description')}</p>
+      <div className="header">
+        <h1 className="title">{t('agenticControlPlane.title')}</h1>
+        <p className="description">{t('agenticControlPlane.description')}</p>
       </div>
       <FilterBar preset={preset} onPresetChange={setPreset} />
       <DashboardRenderer loadTile={evaluateReport} tiles={dashboard.tiles} filter={filter} />
