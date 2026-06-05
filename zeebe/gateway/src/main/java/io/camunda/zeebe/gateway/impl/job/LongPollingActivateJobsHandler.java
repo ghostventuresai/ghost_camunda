@@ -195,6 +195,7 @@ public final class LongPollingActivateJobsHandler<T> implements ActivateJobsHand
           final var state = jobTypeState.get(type);
           if (state != null) {
             state.removeRequest(longPollingRequest);
+            state.removeActiveRequest(longPollingRequest);
           }
         });
   }
@@ -271,6 +272,11 @@ public final class LongPollingActivateJobsHandler<T> implements ActivateJobsHand
 
     if (request.isTimedOut()) {
       // already timed out, nothing to do here
+      return;
+    }
+
+    if (request.isCanceled()) {
+      // already cancelled, nothing to do here
       return;
     }
 
@@ -380,6 +386,15 @@ public final class LongPollingActivateJobsHandler<T> implements ActivateJobsHand
             }
           }
         });
+  }
+
+  /**
+   * Package-private for testing. Returns true if the handler has any tracked state (pending or
+   * active requests) for the given job type.
+   */
+  boolean hasInflightRequestsForJobType(final String jobType) {
+    final var state = jobTypeState.get(jobType);
+    return state != null && (state.hasActiveRequests() || state.hasPendingRequests());
   }
 
   private InflightActivateJobsRequest<T> getNextOpenPendingRequest(
