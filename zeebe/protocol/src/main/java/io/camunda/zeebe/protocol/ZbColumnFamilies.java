@@ -165,6 +165,7 @@ public enum ZbColumnFamilies implements EnumValue, ScopedColumnFamily {
   MESSAGE_SUBSCRIPTION_BY_NAME_AND_CORRELATION_KEY(74, PARTITION_LOCAL),
   PROCESS_SUBSCRIPTION_BY_KEY(75, PARTITION_LOCAL),
 
+  @Deprecated
   JOB_ACTIVATABLE(76, PARTITION_LOCAL),
 
   SIGNAL_SUBSCRIPTION_BY_NAME_AND_KEY(77, PARTITION_LOCAL),
@@ -306,7 +307,9 @@ public enum ZbColumnFamilies implements EnumValue, ScopedColumnFamily {
   // partition to query. An entry is "cross-partition" iff this CF has a value for the lock; the
   // partition P_B = hash(businessId) is derived at query time, not stored. Local-PI lock entries
   // are absent from this CF and continue to be released by today's local completion path.
-  CROSS_PARTITION_MESSAGE_START_LOCK_BUSINESS_ID(147, PARTITION_LOCAL);
+  CROSS_PARTITION_MESSAGE_START_LOCK_BUSINESS_ID(147, PARTITION_LOCAL),
+
+  JOB_ACTIVATABLE_BY_PRIORITY(148, PARTITION_LOCAL);
 
   private final int value;
   private final ColumnFamilyScope columnFamilyScope;
