@@ -119,6 +119,15 @@ public final class VariableFixtures extends CommonFixtures {
     rdbmsWriters.flush();
   }
 
+  public static void createAndSaveVariableWithLookup(
+      final RdbmsService rdbmsService,
+      final VariableDbModel variable,
+      final Long processDefinitionKey) {
+    final RdbmsWriters rdbmsWriters = rdbmsService.createWriter(0L);
+    rdbmsWriters.getVariableWriter().create(variable, processDefinitionKey);
+    rdbmsWriters.flush();
+  }
+
   public static void prepareRandomVariables(final CamundaRdbmsTestApplication testApplication) {
     VariableFixtures.createAndSaveRandomVariables(testApplication.getRdbmsService(), b -> b);
   }
