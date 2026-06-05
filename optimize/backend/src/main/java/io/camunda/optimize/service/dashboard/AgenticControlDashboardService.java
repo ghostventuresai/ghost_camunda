@@ -12,13 +12,27 @@ import io.camunda.optimize.dto.optimize.query.dashboard.filter.DashboardFilterDt
 import io.camunda.optimize.dto.optimize.query.dashboard.filter.DashboardInstanceEndDateFilterDto;
 import io.camunda.optimize.dto.optimize.query.dashboard.filter.data.DashboardDateFilterDataDto;
 import io.camunda.optimize.dto.optimize.query.dashboard.tile.DashboardReportTileDto;
+import io.camunda.optimize.dto.optimize.query.dashboard.tile.DashboardTileType;
+import io.camunda.optimize.dto.optimize.query.dashboard.tile.DimensionDto;
+import io.camunda.optimize.dto.optimize.query.dashboard.tile.PositionDto;
+import io.camunda.optimize.dto.optimize.query.report.single.ViewProperty;
 import io.camunda.optimize.dto.optimize.query.report.single.filter.data.date.DateUnit;
 import io.camunda.optimize.dto.optimize.query.report.single.filter.data.date.RollingDateFilterStartDto;
 import io.camunda.optimize.dto.optimize.query.report.single.filter.data.date.instance.RollingDateFilterDataDto;
+import io.camunda.optimize.dto.optimize.query.report.single.process.ProcessReportDataDto;
+import io.camunda.optimize.dto.optimize.query.report.single.process.ProcessVisualization;
+import io.camunda.optimize.dto.optimize.query.report.single.process.distributed.ProcessDistributedByDto;
+import io.camunda.optimize.dto.optimize.query.report.single.process.filter.util.ProcessFilterBuilder;
+import io.camunda.optimize.dto.optimize.query.report.single.process.group.NoneGroupByDto;
+import io.camunda.optimize.dto.optimize.query.report.single.process.view.ProcessViewDto;
+import io.camunda.optimize.dto.optimize.query.report.single.process.view.ProcessViewEntity;
 import io.camunda.optimize.service.db.reader.DashboardReader;
+import io.camunda.optimize.service.db.reader.ReportReader;
 import io.camunda.optimize.service.db.writer.DashboardWriter;
+import io.camunda.optimize.service.db.writer.ReportWriter;
 import io.camunda.optimize.service.util.configuration.ConfigurationService;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -34,6 +48,22 @@ public class AgenticControlDashboardService {
   // LocalizationService.
   public static final String AGENTIC_DASHBOARD_NAME = "agenticControlPlaneDashboardName";
 
+  public static final String KPI_EXECUTION_COMPLETED_ID = "agentic-kpi-execution-completed";
+  public static final String KPI_EXECUTION_AVG_DURATION_ID = "agentic-kpi-execution-avg-duration";
+  public static final String KPI_EXECUTION_INCIDENT_RATE_ID = "agentic-kpi-execution-incident-rate";
+
+  public static final String KPI_EXECUTION_COMPLETED_NAME = "agenticKpiExecutionCompletedName";
+  public static final String KPI_EXECUTION_COMPLETED_DESCRIPTION =
+      "agenticKpiExecutionCompletedDescription";
+  public static final String KPI_EXECUTION_AVG_DURATION_NAME =
+      "agenticKpiExecutionAvgDurationName";
+  public static final String KPI_EXECUTION_AVG_DURATION_DESCRIPTION =
+      "agenticKpiExecutionAvgDurationDescription";
+  public static final String KPI_EXECUTION_INCIDENT_RATE_NAME =
+      "agenticKpiExecutionIncidentRateName";
+  public static final String KPI_EXECUTION_INCIDENT_RATE_DESCRIPTION =
+      "agenticKpiExecutionIncidentRateDescription";
+
   private static final long INSTANCE_END_DATE_ROLLING_DAYS = 30L;
 
   private static final Logger LOG =
@@ -41,14 +71,20 @@ public class AgenticControlDashboardService {
 
   private final DashboardWriter dashboardWriter;
   private final DashboardReader dashboardReader;
+  private final ReportWriter reportWriter;
+  private final ReportReader reportReader;
   private final ConfigurationService configurationService;
 
   public AgenticControlDashboardService(
       final DashboardWriter dashboardWriter,
       final DashboardReader dashboardReader,
+      final ReportWriter reportWriter,
+      final ReportReader reportReader,
       final ConfigurationService configurationService) {
     this.dashboardWriter = dashboardWriter;
     this.dashboardReader = dashboardReader;
+    this.reportWriter = reportWriter;
+    this.reportReader = reportReader;
     this.configurationService = configurationService;
   }
 
@@ -62,10 +98,114 @@ public class AgenticControlDashboardService {
   }
 
   public void reconcile() {
-    final var existing = dashboardReader.getDashboard(AGENTIC_DASHBOARD_ID);
-    if (existing.isEmpty()) {
-      dashboardWriter.saveDashboard(buildAgentDashboard(List.of()));
+    final List<DashboardReportTileDto> tiles = new ArrayList<>();
+    tiles.add(reconcileKpiReport(KPI_EXECUTION_COMPLETED_ID, this::buildCompletedInstancesReport));
+    tiles.add(reconcileKpiReport(KPI_EXECUTION_AVG_DURATION_ID, this::buildAvgDurationReport));
+    tiles.add(reconcileKpiReport(KPI_EXECUTION_INCIDENT_RATE_ID, this::buildIncidentRateReport));
+
+    if (dashboardReader.getDashboard(AGENTIC_DASHBOARD_ID).isEmpty()) {
+      dashboardWriter.saveDashboard(buildAgentDashboard(tiles));
     }
+  }
+
+  private DashboardReportTileDto reconcileKpiReport(
+      final String reportId, final java.util.function.Supplier<DashboardReportTileDto> builder) {
+    if (reportReader.getReport(reportId).isEmpty()) {
+      return builder.get();
+    }
+    return buildTileForExistingReport(reportId);
+  }
+
+  private DashboardReportTileDto buildCompletedInstancesReport() {
+    final ProcessReportDataDto reportData =
+        ProcessReportDataDto.builder()
+            .definitions(Collections.emptyList())
+            .view(new ProcessViewDto(ProcessViewEntity.PROCESS_INSTANCE, ViewProperty.FREQUENCY))
+            .groupBy(new NoneGroupByDto())
+            .distributedBy(new ProcessDistributedByDto())
+            .visualization(ProcessVisualization.NUMBER)
+            .filter(
+                ProcessFilterBuilder.filter()
+                    .completedInstancesOnly()
+                    .add()
+                    .rollingInstanceEndDate()
+                    .start(INSTANCE_END_DATE_ROLLING_DAYS, DateUnit.DAYS)
+                    .add()
+                    .buildList())
+            .agenticControlReport(true)
+            .build();
+    final String id =
+        reportWriter
+            .createNewSingleProcessReport(
+                null,
+                reportData,
+                KPI_EXECUTION_COMPLETED_NAME,
+                KPI_EXECUTION_COMPLETED_DESCRIPTION,
+                null)
+            .getId();
+    return buildTile(id, new PositionDto(0, 0), new DimensionDto(6, 2));
+  }
+
+  private DashboardReportTileDto buildAvgDurationReport() {
+    final ProcessReportDataDto reportData =
+        ProcessReportDataDto.builder()
+            .definitions(Collections.emptyList())
+            .view(new ProcessViewDto(ProcessViewEntity.PROCESS_INSTANCE, ViewProperty.DURATION))
+            .groupBy(new NoneGroupByDto())
+            .distributedBy(new ProcessDistributedByDto())
+            .visualization(ProcessVisualization.NUMBER)
+            .filter(
+                ProcessFilterBuilder.filter()
+                    .completedInstancesOnly()
+                    .add()
+                    .rollingInstanceEndDate()
+                    .start(INSTANCE_END_DATE_ROLLING_DAYS, DateUnit.DAYS)
+                    .add()
+                    .buildList())
+            .agenticControlReport(true)
+            .build();
+    final String id =
+        reportWriter
+            .createNewSingleProcessReport(
+                null,
+                reportData,
+                KPI_EXECUTION_AVG_DURATION_NAME,
+                KPI_EXECUTION_AVG_DURATION_DESCRIPTION,
+                null)
+            .getId();
+    return buildTile(id, new PositionDto(6, 0), new DimensionDto(6, 2));
+  }
+
+  private DashboardReportTileDto buildIncidentRateReport() {
+    final ProcessReportDataDto reportData =
+        ProcessReportDataDto.builder()
+            .definitions(Collections.emptyList())
+            .view(new ProcessViewDto(ProcessViewEntity.PROCESS_INSTANCE, ViewProperty.FREQUENCY))
+            .groupBy(new NoneGroupByDto())
+            .distributedBy(new ProcessDistributedByDto())
+            .visualization(ProcessVisualization.NUMBER)
+            .filter(
+                ProcessFilterBuilder.filter()
+                    .completedInstancesOnly()
+                    .add()
+                    .withResolvedIncident()
+                    .add()
+                    .rollingInstanceEndDate()
+                    .start(INSTANCE_END_DATE_ROLLING_DAYS, DateUnit.DAYS)
+                    .add()
+                    .buildList())
+            .agenticControlReport(true)
+            .build();
+    final String id =
+        reportWriter
+            .createNewSingleProcessReport(
+                null,
+                reportData,
+                KPI_EXECUTION_INCIDENT_RATE_NAME,
+                KPI_EXECUTION_INCIDENT_RATE_DESCRIPTION,
+                null)
+            .getId();
+    return buildTile(id, new PositionDto(12, 0), new DimensionDto(6, 2));
   }
 
   private DashboardDefinitionRestDto buildAgentDashboard(final List<DashboardReportTileDto> tiles) {
@@ -88,5 +228,20 @@ public class AgenticControlDashboardService {
     final List<DashboardFilterDto<?>> availableFilters = new ArrayList<>();
     availableFilters.add(endDateFilter);
     return availableFilters;
+  }
+
+  private DashboardReportTileDto buildTile(
+      final String reportId, final PositionDto position, final DimensionDto dimensions) {
+    return DashboardReportTileDto.builder()
+        .id(reportId)
+        .type(DashboardTileType.OPTIMIZE_REPORT)
+        .position(position)
+        .dimensions(dimensions)
+        .build();
+  }
+
+  private DashboardReportTileDto buildTileForExistingReport(final String reportId) {
+    // Position is nominal here — dashboard already exists if we reach this path
+    return buildTile(reportId, new PositionDto(0, 0), new DimensionDto(6, 2));
   }
 }
