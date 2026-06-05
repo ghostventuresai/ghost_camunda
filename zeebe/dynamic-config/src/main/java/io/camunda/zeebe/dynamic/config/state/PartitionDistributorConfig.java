@@ -24,7 +24,7 @@ public sealed interface PartitionDistributorConfig
   record RoundRobinConfig() implements PartitionDistributorConfig {}
 
   record ZoneAwareConfig(List<ZoneSpec> zones) implements PartitionDistributorConfig {
-    ZoneAwareConfig {
+    public ZoneAwareConfig {
       zones = List.copyOf(zones);
     }
   }
@@ -43,7 +43,7 @@ public sealed interface PartitionDistributorConfig
    * @param priority the zone's preferred-leader ranking; higher values are preferred
    */
   record ZoneSpec(String name, int numberOfReplicas, int priority) {
-    ZoneSpec {
+    public ZoneSpec {
       if (name.isEmpty()) {
         throw new IllegalArgumentException("ZoneSpec: name must not be empty");
       }
