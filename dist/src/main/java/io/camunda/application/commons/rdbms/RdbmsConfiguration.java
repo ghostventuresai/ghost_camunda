@@ -44,6 +44,7 @@ import io.camunda.db.rdbms.read.service.ProcessDefinitionInstanceStatisticsDbRea
 import io.camunda.db.rdbms.read.service.ProcessDefinitionInstanceVersionStatisticsDbReader;
 import io.camunda.db.rdbms.read.service.ProcessDefinitionMessageSubscriptionStatisticsDbReader;
 import io.camunda.db.rdbms.read.service.ProcessDefinitionStatisticsDbReader;
+import io.camunda.db.rdbms.read.service.ProcessDefinitionVariableNameLookupDbReader;
 import io.camunda.db.rdbms.read.service.ProcessInstanceDbReader;
 import io.camunda.db.rdbms.read.service.ProcessInstanceStatisticsDbReader;
 import io.camunda.db.rdbms.read.service.RdbmsTableRowCountMetrics;
@@ -80,6 +81,7 @@ import io.camunda.db.rdbms.sql.MappingRuleMapper;
 import io.camunda.db.rdbms.sql.MessageSubscriptionMapper;
 import io.camunda.db.rdbms.sql.PersistentWebSessionMapper;
 import io.camunda.db.rdbms.sql.ProcessDefinitionMapper;
+import io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper;
 import io.camunda.db.rdbms.sql.ProcessInstanceMapper;
 import io.camunda.db.rdbms.sql.ReplicationStatusMapper;
 import io.camunda.db.rdbms.sql.RoleMapper;
@@ -360,6 +362,13 @@ public class RdbmsConfiguration {
   public HistoryDeletionDbReader historyDeletionDbReader(
       final HistoryDeletionMapper historyDeletionMapper) {
     return new HistoryDeletionDbReader(historyDeletionMapper);
+  }
+
+  @Bean
+  public ProcessDefinitionVariableNameLookupDbReader processDefinitionVariableNameLookupDbReader(
+      final ProcessDefinitionVariableNameLookupMapper processDefinitionVariableNameLookupMapper) {
+    return new ProcessDefinitionVariableNameLookupDbReader(
+        processDefinitionVariableNameLookupMapper);
   }
 
   @Bean

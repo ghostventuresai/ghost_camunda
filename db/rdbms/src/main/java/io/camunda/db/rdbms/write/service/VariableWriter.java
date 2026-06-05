@@ -85,21 +85,9 @@ public class VariableWriter extends ProcessInstanceDependant implements RdbmsWri
       final List<Long> processInstanceKeys, final int limit) {
 
     if (processInstanceKeys != null && !processInstanceKeys.isEmpty()) {
-      executionQueue.executeInQueue(
-          new QueueItem(
-              ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
-              WriteStatementType.UPDATE,
-              -1L,
-              "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.decrementRefCount",
-              processInstanceKeys));
-
-      executionQueue.executeInQueue(
-          new QueueItem(
-              ContextType.PROCESS_DEF_VAR_NAME_LOOKUP,
-              WriteStatementType.DELETE,
-              -1L,
-              "io.camunda.db.rdbms.sql.ProcessDefinitionVariableNameLookupMapper.deleteZeroRefCountEntry",
-              processInstanceKeys));
+      // Decrement and cleanup must run before variable rows are deleted
+      lookupMapper.decrementRefCount(processInstanceKeys);
+      lookupMapper.deleteZeroRefCountEntry(processInstanceKeys);
     }
     return super.deleteProcessInstanceRelatedData(processInstanceKeys, limit);
   }

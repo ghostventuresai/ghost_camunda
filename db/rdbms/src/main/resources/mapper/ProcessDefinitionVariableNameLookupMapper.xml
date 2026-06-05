@@ -14,7 +14,7 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="postgresql">
     INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey}, #{tenantId, jdbcType=VARCHAR}, #{varName}, 1)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=VARCHAR}, #{varName, jdbcType=VARCHAR}, 1)
     ON CONFLICT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME)
     DO UPDATE SET REF_COUNT = ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP.REF_COUNT + 1
   </insert>
@@ -24,7 +24,7 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="mysql">
     INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey}, #{tenantId, jdbcType=NVARCHAR}, #{varName}, 1)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=NVARCHAR}, #{varName, jdbcType=NVARCHAR}, 1)
     ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
   </insert>
 
@@ -33,7 +33,7 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="mariadb">
     INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey}, #{tenantId, jdbcType=NVARCHAR}, #{varName}, 1)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=NVARCHAR}, #{varName, jdbcType=NVARCHAR}, 1)
     ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
   </insert>
 
@@ -42,9 +42,9 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="h2">
     MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
-    USING (SELECT #{processDefinitionKey} AS PROCESS_DEFINITION_KEY,
-                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID,
-                  #{varName} AS VAR_NAME) s
+    USING (SELECT CAST(#{processDefinitionKey} AS BIGINT) AS PROCESS_DEFINITION_KEY,
+                  CAST(#{tenantId} AS VARCHAR) AS TENANT_ID,
+                  CAST(#{varName} AS VARCHAR) AS VAR_NAME) s
     ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
         AND ((t.TENANT_ID IS NULL AND s.TENANT_ID IS NULL) OR t.TENANT_ID = s.TENANT_ID)
         AND t.VAR_NAME = s.VAR_NAME)
@@ -58,9 +58,9 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="oracle">
     MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
-    USING (SELECT #{processDefinitionKey} AS PROCESS_DEFINITION_KEY,
+    USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
                   #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID,
-                  #{varName} AS VAR_NAME
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME
            FROM dual) s
     ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
         AND ((t.TENANT_ID IS NULL AND s.TENANT_ID IS NULL) OR t.TENANT_ID = s.TENANT_ID)
@@ -75,9 +75,9 @@
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="mssql">
     MERGE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP AS target
-    USING (SELECT #{processDefinitionKey} AS PROCESS_DEFINITION_KEY,
+    USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
                   #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID,
-                  #{varName} AS VAR_NAME) AS source
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME) AS source
     ON (target.PROCESS_DEFINITION_KEY = source.PROCESS_DEFINITION_KEY
         AND ((target.TENANT_ID IS NULL AND source.TENANT_ID IS NULL) OR target.TENANT_ID = source.TENANT_ID)
         AND target.VAR_NAME = source.VAR_NAME)
@@ -213,6 +213,16 @@
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
       )
   </delete>
+
+  <select id="findRefCount" resultType="java.lang.Integer">
+    SELECT REF_COUNT FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
+    WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
+      AND <choose>
+            <when test="tenantId != null">TENANT_ID = #{tenantId}</when>
+            <otherwise>TENANT_ID IS NULL</otherwise>
+          </choose>
+      AND VAR_NAME = #{varName}
+  </select>
 
   <!-- Removes all lookup entries for the given process definitions, used when a process definition is deleted. -->
   <delete id="deleteByProcessDefinitionKeys">

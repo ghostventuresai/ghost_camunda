@@ -9,6 +9,7 @@ package io.camunda.db.rdbms.sql;
 
 import io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel;
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 
 public interface ProcessDefinitionVariableNameLookupMapper {
 
@@ -34,4 +35,12 @@ public interface ProcessDefinitionVariableNameLookupMapper {
 
   /** Deletes all lookup entries for the given process definition keys, regardless of REF_COUNT. */
   void deleteByProcessDefinitionKeys(List<Long> processDefinitionKeys);
+
+  /**
+   * Returns the REF_COUNT for a single lookup entry, or {@code null} if the entry does not exist.
+   */
+  Integer findRefCount(
+      @Param("processDefinitionKey") long processDefinitionKey,
+      @Param("tenantId") String tenantId,
+      @Param("varName") String varName);
 }
