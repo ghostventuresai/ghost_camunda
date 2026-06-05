@@ -15,15 +15,15 @@ public interface ProcessDefinitionVariableNameLookupMapper {
 
   /**
    * Inserts a new lookup entry with REF_COUNT=1, or increments REF_COUNT by 1 if the entry already
-   * exists for the given (processDefinitionKey, tenantId, varName) combination.
+   * exists for the given (processDefinitionKey, varName) combination.
    */
   void upsertLookupEntry(ProcessDefinitionVariableNameLookupDbModel model);
 
   /**
-   * For each distinct (processDefinitionKey, tenantId, varName) combination found in the VARIABLE
-   * table for the given process instance keys, decrements REF_COUNT by the number of matching
-   * variable rows. The join through PROCESS_INSTANCE resolves the processDefinitionKey. Only
-   * applied while REF_COUNT is sufficient to avoid negative counts.
+   * For each distinct (processDefinitionKey, varName) combination found in the VARIABLE table for
+   * the given process instance keys, decrements REF_COUNT by the number of matching variable rows.
+   * The join through PROCESS_INSTANCE resolves the processDefinitionKey. Only applied while
+   * REF_COUNT is sufficient to avoid negative counts.
    */
   void decrementRefCount(List<Long> processInstanceKeys);
 

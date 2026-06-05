@@ -13,9 +13,9 @@
   <insert id="upsertLookupEntry"
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="postgresql">
-    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=VARCHAR}, #{varName, jdbcType=VARCHAR}, 1)
-    ON CONFLICT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME)
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=VARCHAR}, #{tenantId, jdbcType=VARCHAR}, 1)
+    ON CONFLICT (PROCESS_DEFINITION_KEY, VAR_NAME)
     DO UPDATE SET REF_COUNT = ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP.REF_COUNT + 1
   </insert>
 
@@ -23,8 +23,8 @@
   <insert id="upsertLookupEntry"
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="mysql">
-    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=NVARCHAR}, #{varName, jdbcType=NVARCHAR}, 1)
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=NVARCHAR}, #{tenantId, jdbcType=NVARCHAR}, 1)
     ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
   </insert>
 
@@ -32,8 +32,8 @@
   <insert id="upsertLookupEntry"
     parameterType="io.camunda.db.rdbms.write.domain.ProcessDefinitionVariableNameLookupDbModel"
     databaseId="mariadb">
-    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{tenantId, jdbcType=NVARCHAR}, #{varName, jdbcType=NVARCHAR}, 1)
+    INSERT INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+    VALUES (#{processDefinitionKey, jdbcType=BIGINT}, #{varName, jdbcType=NVARCHAR}, #{tenantId, jdbcType=NVARCHAR}, 1)
     ON DUPLICATE KEY UPDATE REF_COUNT = REF_COUNT + 1
   </insert>
 
@@ -43,14 +43,13 @@
     databaseId="h2">
     MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
     USING (SELECT CAST(#{processDefinitionKey} AS BIGINT) AS PROCESS_DEFINITION_KEY,
-                  CAST(#{tenantId} AS VARCHAR) AS TENANT_ID,
-                  CAST(#{varName} AS VARCHAR) AS VAR_NAME) s
+                  CAST(#{varName} AS VARCHAR) AS VAR_NAME,
+                  CAST(#{tenantId} AS VARCHAR) AS TENANT_ID) s
     ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
-        AND ((t.TENANT_ID IS NULL AND s.TENANT_ID IS NULL) OR t.TENANT_ID = s.TENANT_ID)
         AND t.VAR_NAME = s.VAR_NAME)
     WHEN MATCHED THEN UPDATE SET t.REF_COUNT = t.REF_COUNT + 1
-    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-      VALUES (s.PROCESS_DEFINITION_KEY, s.TENANT_ID, s.VAR_NAME, 1)
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (s.PROCESS_DEFINITION_KEY, s.VAR_NAME, s.TENANT_ID, 1)
   </insert>
 
   <!-- Oracle: MERGE INTO ... USING dual -->
@@ -59,15 +58,14 @@
     databaseId="oracle">
     MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP t
     USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
-                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID,
-                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME,
+                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID
            FROM dual) s
     ON (t.PROCESS_DEFINITION_KEY = s.PROCESS_DEFINITION_KEY
-        AND ((t.TENANT_ID IS NULL AND s.TENANT_ID IS NULL) OR t.TENANT_ID = s.TENANT_ID)
         AND t.VAR_NAME = s.VAR_NAME)
     WHEN MATCHED THEN UPDATE SET t.REF_COUNT = t.REF_COUNT + 1
-    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-      VALUES (s.PROCESS_DEFINITION_KEY, s.TENANT_ID, s.VAR_NAME, 1)
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (s.PROCESS_DEFINITION_KEY, s.VAR_NAME, s.TENANT_ID, 1)
   </insert>
 
   <!-- MSSQL: MERGE -->
@@ -76,18 +74,17 @@
     databaseId="mssql">
     MERGE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP AS target
     USING (SELECT #{processDefinitionKey, jdbcType=BIGINT} AS PROCESS_DEFINITION_KEY,
-                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID,
-                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME) AS source
+                  #{varName, jdbcType=NVARCHAR} AS VAR_NAME,
+                  #{tenantId, jdbcType=NVARCHAR} AS TENANT_ID) AS source
     ON (target.PROCESS_DEFINITION_KEY = source.PROCESS_DEFINITION_KEY
-        AND ((target.TENANT_ID IS NULL AND source.TENANT_ID IS NULL) OR target.TENANT_ID = source.TENANT_ID)
         AND target.VAR_NAME = source.VAR_NAME)
     WHEN MATCHED THEN UPDATE SET target.REF_COUNT = target.REF_COUNT + 1
-    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, TENANT_ID, VAR_NAME, REF_COUNT)
-      VALUES (source.PROCESS_DEFINITION_KEY, source.TENANT_ID, source.VAR_NAME, 1);
+    WHEN NOT MATCHED THEN INSERT (PROCESS_DEFINITION_KEY, VAR_NAME, TENANT_ID, REF_COUNT)
+      VALUES (source.PROCESS_DEFINITION_KEY, source.VAR_NAME, source.TENANT_ID, 1);
   </insert>
 
   <!--
-    Decrements REF_COUNT for every (processDefinitionKey, tenantId, varName) combination that is
+    Decrements REF_COUNT for every (processDefinitionKey, varName) combination that is
     referenced by the variables of the given process instances. The decrement amount equals the
     number of variable rows for each combination (one increment was recorded per variable creation).
     The join through PROCESS_INSTANCE resolves the processDefinitionKey that was stored at create
@@ -99,15 +96,14 @@
     UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     SET REF_COUNT = lk.REF_COUNT - sub.cnt
     FROM (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub
     WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-      AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
       AND lk.VAR_NAME = sub.VAR_NAME
       AND lk.REF_COUNT &gt;= sub.cnt
   </update>
@@ -116,14 +112,13 @@
   <update id="decrementRefCount" databaseId="mysql">
     UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     JOIN (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
          AND lk.VAR_NAME = sub.VAR_NAME
     SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
     WHERE lk.REF_COUNT &gt;= sub.cnt
@@ -133,14 +128,13 @@
   <update id="decrementRefCount" databaseId="mariadb">
     UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     JOIN (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
          AND lk.VAR_NAME = sub.VAR_NAME
     SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
     WHERE lk.REF_COUNT &gt;= sub.cnt
@@ -151,15 +145,14 @@
     UPDATE ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     SET REF_COUNT = lk.REF_COUNT - sub.cnt
     FROM (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub
     WHERE lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-      AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
       AND lk.VAR_NAME = sub.VAR_NAME
       AND lk.REF_COUNT &gt;= sub.cnt
   </update>
@@ -168,14 +161,13 @@
   <update id="decrementRefCount" databaseId="oracle">
     MERGE INTO ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     USING (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub ON (lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-        AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
         AND lk.VAR_NAME = sub.VAR_NAME)
     WHEN MATCHED THEN UPDATE SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
     WHERE lk.REF_COUNT &gt;= sub.cnt
@@ -187,14 +179,13 @@
     SET lk.REF_COUNT = lk.REF_COUNT - sub.cnt
     FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP lk
     JOIN (
-        SELECT pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME, COUNT(*) AS cnt
+        SELECT pi.PROCESS_DEFINITION_KEY, v.VAR_NAME, COUNT(*) AS cnt
         FROM ${prefix}VARIABLE v
         JOIN ${prefix}PROCESS_INSTANCE pi ON v.PROCESS_INSTANCE_KEY = pi.PROCESS_INSTANCE_KEY
         WHERE v.PROCESS_INSTANCE_KEY IN
         <foreach collection="list" item="key" open="(" close=")" separator=",">#{key}</foreach>
-        GROUP BY pi.PROCESS_DEFINITION_KEY, v.TENANT_ID, v.VAR_NAME
+        GROUP BY pi.PROCESS_DEFINITION_KEY, v.VAR_NAME
     ) sub ON lk.PROCESS_DEFINITION_KEY = sub.PROCESS_DEFINITION_KEY
-         AND (lk.TENANT_ID = sub.TENANT_ID OR (lk.TENANT_ID IS NULL AND sub.TENANT_ID IS NULL))
          AND lk.VAR_NAME = sub.VAR_NAME
     WHERE lk.REF_COUNT &gt;= sub.cnt
   </update>
@@ -217,10 +208,6 @@
   <select id="findRefCount" resultType="java.lang.Integer">
     SELECT REF_COUNT FROM ${prefix}PROCESS_DEF_VAR_NAME_LOOKUP
     WHERE PROCESS_DEFINITION_KEY = #{processDefinitionKey}
-      AND <choose>
-            <when test="tenantId != null">TENANT_ID = #{tenantId}</when>
-            <otherwise>TENANT_ID IS NULL</otherwise>
-          </choose>
       AND VAR_NAME = #{varName}
   </select>
 

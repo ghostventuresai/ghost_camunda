@@ -332,16 +332,27 @@
       <column name="PROCESS_DEFINITION_KEY" type="BIGINT">
         <constraints nullable="false" primaryKey="true"/>
       </column>
-      <column name="TENANT_ID" type="NVARCHAR(${userCharColumnSize})">
-        <constraints primaryKey="true"/>
-      </column>
       <column name="VAR_NAME" type="NVARCHAR(${userCharColumnSize})">
         <constraints nullable="false" primaryKey="true"/>
       </column>
+      <column name="TENANT_ID" type="NVARCHAR(${userCharColumnSize})"/>
       <column name="REF_COUNT" type="INTEGER">
         <constraints nullable="false"/>
       </column>
     </createTable>
+  </changeSet>
+
+  <changeSet id="create_process_def_var_name_lookup_tenant_idx" author="camunda">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists indexName="${prefix}IDX_PROC_DEF_VAR_LOOKUP_TENANT"
+          tableName="${prefix}PROCESS_DEF_VAR_NAME_LOOKUP"/>
+      </not>
+    </preConditions>
+    <createIndex tableName="${prefix}PROCESS_DEF_VAR_NAME_LOOKUP"
+      indexName="${prefix}IDX_PROC_DEF_VAR_LOOKUP_TENANT">
+      <column name="TENANT_ID"/>
+    </createIndex>
   </changeSet>
 
 </databaseChangeLog>
