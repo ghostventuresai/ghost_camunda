@@ -64,13 +64,13 @@ class BrokerContainerConfigIT {
         .as("camunda.cluster section should be present")
         .isNotNull()
         .containsEntry("name", CUSTOM_CLUSTER_NAME)
-        .containsEntry("partitionCount", CUSTOM_PARTITION_COUNT);
+        .containsEntry("partition-count", CUSTOM_PARTITION_COUNT);
 
     final var processing = (Map<String, Object>) camunda.get("processing");
     assertThat(processing)
         .as("camunda.processing section should be present")
         .isNotNull()
-        .containsEntry("maxCommandsInBatch", 200);
+        .containsEntry("max-commands-in-batch", 200);
 
     // verify that additional zeebe properties are present
     final var zeebe = (Map<String, Object>) yaml.get("zeebe");

@@ -10,10 +10,13 @@ package io.camunda.container.cluster;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
@@ -277,21 +280,11 @@ final class CamundaClusterBuilderTest {
     final CamundaCluster cluster = builder.build();
 
     // then
-    final Set<String> advertisedHosts = new HashSet<>();
-    cluster.getBrokers().values().stream()
-        .map(ClusterNode::getAdditionalConfigs)
-        .map(config -> (Map<String, Object>) config.get("zeebe"))
-        .map(config -> (Map<String, Object>) config.get("broker"))
-        .map(config -> (Map<String, Object>) config.get("network"))
-        .map(config -> (String) config.get("advertised-host"))
-        .forEach(advertisedHosts::add);
-    cluster.getGateways().values().stream()
-        .map(GatewayNode::getAdditionalConfigs)
-        .map(config -> (Map<String, Object>) config.get("zeebe"))
-        .map(config -> (Map<String, Object>) config.get("gateway"))
-        .map(config -> (Map<String, Object>) config.get("cluster"))
-        .map(config -> (String) config.get("host"))
-        .forEach(advertisedHosts::add);
+    final Set<String> advertisedHosts =
+        Stream.of(cluster.getBrokers().values(), cluster.getGateways().values())
+            .flatMap(Collection::stream)
+            .map(ClusterNode::getInternalHost)
+            .collect(Collectors.toSet());
     assertThat(advertisedHosts)
         .as("every node in the cluster has a unique advertised host")
         .hasSize(4)
