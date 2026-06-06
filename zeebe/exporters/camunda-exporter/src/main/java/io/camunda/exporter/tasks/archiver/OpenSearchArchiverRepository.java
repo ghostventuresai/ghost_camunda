@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.WillCloseWhenClosed;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch.OpenSearchAsyncClient;
@@ -56,7 +57,6 @@ import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch._types.query_dsl.TermsQuery;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.BulkResponse;
-import org.opensearch.client.opensearch.core.CountRequest;
 import org.opensearch.client.opensearch.core.DeleteByQueryRequest;
 import org.opensearch.client.opensearch.core.DeleteByQueryResponse;
 import org.opensearch.client.opensearch.core.ReindexRequest;
@@ -66,6 +66,8 @@ import org.opensearch.client.opensearch.core.SearchRequest.Builder;
 import org.opensearch.client.opensearch.core.SearchResponse;
 import org.opensearch.client.opensearch.core.bulk.BulkOperation;
 import org.opensearch.client.opensearch.core.search.Hit;
+import org.opensearch.client.opensearch.core.search.TotalHits;
+import org.opensearch.client.opensearch.core.search.TotalHitsRelation;
 import org.opensearch.client.opensearch.generic.OpenSearchGenericClient;
 import org.opensearch.client.opensearch.generic.Requests;
 import org.opensearch.client.opensearch.generic.Response;
@@ -76,6 +78,7 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
   private static final Time REINDEX_SCROLL_TIMEOUT = Time.of(t -> t.time("30s"));
   private static final Slices AUTO_SLICES =
       Slices.builder().calculation(SlicesCalculation.Auto).build();
+  private static final int DELAY_BETWEEN_PI_COUNT_RUNS = 60000;
 
   private final int partitionId;
   private final HistoryConfiguration config;
@@ -89,6 +92,7 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
   private final CamundaExporterMetrics metrics;
   private final OpenSearchGenericClient genericClient;
   private final Cache<String, String> lifeCyclePolicyApplied;
+  private final AtomicLong lastFullPiBacklogCountTimestamp = new AtomicLong();
 
   public OpenSearchArchiverRepository(
       final int partitionId,
@@ -149,7 +153,21 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
 
     final var timer = Timer.start();
     return sendRequestAsync(() -> client.search(request, ProcessInstanceForListViewEntity.class))
-        .whenCompleteAsync((ignored, error) -> metrics.measureArchiverSearch(timer), executor)
+        .whenCompleteAsync(
+            (response, error) -> {
+              try {
+                metrics.measureArchiverSearch(timer);
+                if (config.isTrackArchivalMetricsForProcessInstance()
+                    && response != null
+                    && response.hits().total() != null) {
+                  final var total = response.hits().total();
+                  measureProcessInstancesArchiverBacklog(total);
+                }
+              } catch (final Exception e) {
+                logger.warn("Failed to publish archival metric", e);
+              }
+            },
+            executor)
         .thenApplyAsync(
             (response) -> createProcessInstanceBatch(response, ListViewTemplate.END_DATE),
             executor);
@@ -420,23 +438,6 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
                     err);
               }
             });
-  }
-
-  @Override
-  public CompletableFuture<Integer> getCountOfProcessInstancesAwaitingArchival() {
-    final var countRequest =
-        CountRequest.of(
-            cr ->
-                cr.index(listViewTemplateDescriptor.getFullQualifiedName())
-                    .query(
-                        finishedProcessInstancesQuery(
-                            config.getArchivingTimePoint(), partitionId)));
-
-    try {
-      return client.count(countRequest).thenApplyAsync(res -> Math.toIntExact(res.count()));
-    } catch (final IOException e) {
-      return CompletableFuture.failedFuture(e);
-    }
   }
 
   @VisibleForTesting
@@ -738,6 +739,50 @@ public final class OpenSearchArchiverRepository extends OpensearchRepository
         size,
         ListViewTemplate.END_DATE,
         ListViewTemplate.ROOT_PROCESS_INSTANCE_KEY);
+  }
+
+  private void measureProcessInstancesArchiverBacklog(final TotalHits total) {
+    if (total.relation() == TotalHitsRelation.Eq) {
+      metrics.setProcessInstancesAwaitingArchival(toInt(total.value()));
+    } else {
+      // relation is Gte (≥10 000), fire a separate _count for the exact number
+      final long now = System.currentTimeMillis();
+      final long last = lastFullPiBacklogCountTimestamp.get();
+      if (now - last < DELAY_BETWEEN_PI_COUNT_RUNS) {
+        logger.trace(
+            "Total hits relation is 'gte' and last count was {}s ago, skipping count query",
+            (now - last) / 1000);
+        return;
+      }
+      lastFullPiBacklogCountTimestamp.set(now);
+      sendRequestAsync(
+              () ->
+                  client.count(
+                      b ->
+                          b.index(listViewTemplateDescriptor.getFullQualifiedName())
+                              .query(
+                                  finishedProcessInstancesQuery(
+                                      config.getArchivingTimePoint(), partitionId))
+                              .allowNoIndices(true)
+                              .ignoreUnavailable(true)))
+          .whenCompleteAsync(
+              (countResponse, countError) -> {
+                try {
+                  if (countError != null) {
+                    logger.debug("Failed to fetch archival backlog count from _count", countError);
+                    return;
+                  }
+                  metrics.setProcessInstancesAwaitingArchival(toInt(countResponse.count()));
+                } catch (final Exception e) {
+                  logger.warn("Failed to publish archival backlog metric from _count", e);
+                }
+              },
+              executor);
+    }
+  }
+
+  private static int toInt(final long value) {
+    return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) value;
   }
 
   private SearchRequest createFinishedBatchOperationsSearchRequest() {
