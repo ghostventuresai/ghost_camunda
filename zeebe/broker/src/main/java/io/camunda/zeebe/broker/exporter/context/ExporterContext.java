@@ -28,6 +28,7 @@ public final class ExporterContext implements Context, AutoCloseable {
   private final Logger logger;
   private final Configuration configuration;
   private final int partitionId;
+  private final String physicalTenant;
   private final String clusterId;
   private final @Nullable String licenseKey;
   private final CompositeMeterRegistry meterRegistry;
@@ -39,6 +40,7 @@ public final class ExporterContext implements Context, AutoCloseable {
       final Logger logger,
       final Configuration configuration,
       final int partitionId,
+      final String physicalTenant,
       final String clusterId,
       final @Nullable String licenseKey,
       final MeterRegistry meterRegistry,
@@ -46,6 +48,7 @@ public final class ExporterContext implements Context, AutoCloseable {
     this.logger = logger;
     this.configuration = configuration;
     this.partitionId = partitionId;
+    this.physicalTenant = physicalTenant;
     this.clusterId = clusterId;
     this.licenseKey = licenseKey;
     this.meterRegistry =
@@ -79,6 +82,11 @@ public final class ExporterContext implements Context, AutoCloseable {
   @Override
   public int getPartitionId() {
     return partitionId;
+  }
+
+  @Override
+  public String getPhysicalTenant() {
+    return physicalTenant;
   }
 
   @Override
